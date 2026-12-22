@@ -15,9 +15,7 @@ object AppRoutes {
     val titles = mapOf(
         MatchScouting.SCOUT_MATCHES to "Scout Matches",
         MatchScouting.TEAM_CONFIRMATION to "Team Confirmation",
-        MatchScouting.SCOUT_AUTO to "Scout Auto",
-        MatchScouting.SCOUT_TELEOP to "Scout Teleop",
-        MatchScouting.SCOUT_ENDGAME to "Scout Endgame",
+        MatchScouting.SCOUT_MATCH_FORM to "Scout Match Form",
         PitScouting.SCOUT_PITS to "Scout Pits",
         PitScouting.SCOUT_PITS_FORM to "Scout Pit Form",
         MatchReports.MATCH_REPORTS to "Match Reports",
@@ -42,9 +40,7 @@ object AppRoutes {
         const val GRAPH = "match_scouting_graph"
         const val SCOUT_MATCHES = "scout_matches"
         const val TEAM_CONFIRMATION = "team_confirmation"
-        const val SCOUT_AUTO = "scout_auto"
-        const val SCOUT_TELEOP = "scout_teleop"
-        const val SCOUT_ENDGAME = "scout_endgame"
+        const val SCOUT_MATCH_FORM = "scout_match_form"
     }
 
     object PitScouting {

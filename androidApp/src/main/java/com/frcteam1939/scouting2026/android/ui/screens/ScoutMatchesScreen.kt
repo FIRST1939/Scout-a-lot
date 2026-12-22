@@ -270,8 +270,8 @@ fun TeamConfirmationScreen(navController: NavController, scoutingViewModel: Scou
             UserInputs.TextButtonInput(
                 onClick = dropUnlessResumed {
                     scoutingViewModel.changeSelectedTeam(team)
-                    navController.navigate(AppRoutes.MatchScouting.SCOUT_AUTO)
                     scoutingViewModel.changeCurrentPage(newCurrentPage = "Auto")
+                    navController.navigate(AppRoutes.MatchScouting.SCOUT_MATCH_FORM)
                 },
                 text = "Yes",
                 modifier = Modifier.padding(all = 25.dp),

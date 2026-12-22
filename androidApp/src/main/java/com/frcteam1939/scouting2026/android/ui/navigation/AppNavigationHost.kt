@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -33,14 +32,11 @@ import com.frcteam1939.scouting2026.android.ui.screens.EditFormsScreen
 import com.frcteam1939.scouting2026.android.ui.screens.EditMatchFormsScreen
 import com.frcteam1939.scouting2026.android.ui.screens.EditPitFormsScreen
 import com.frcteam1939.scouting2026.android.ui.screens.MatchReportsScreen
-import com.frcteam1939.scouting2026.android.ui.screens.MatchScoutingScaffold
+import com.frcteam1939.scouting2026.android.ui.screens.MatchScoutingScreen
 import com.frcteam1939.scouting2026.android.ui.screens.OperatorScreen
-import com.frcteam1939.scouting2026.android.ui.screens.ScoutAutoScreen
-import com.frcteam1939.scouting2026.android.ui.screens.ScoutEndgameScreen
 import com.frcteam1939.scouting2026.android.ui.screens.ScoutMatchesScreen
 import com.frcteam1939.scouting2026.android.ui.screens.ScoutPitForm
 import com.frcteam1939.scouting2026.android.ui.screens.ScoutPitScreen
-import com.frcteam1939.scouting2026.android.ui.screens.ScoutTeleopScreen
 import com.frcteam1939.scouting2026.android.ui.screens.SettingsScreen
 import com.frcteam1939.scouting2026.android.feature.sync.ui.FileSyncScreen
 import com.frcteam1939.scouting2026.android.feature.sync.ui.SyncScreen
@@ -130,29 +126,11 @@ fun AppNavigationHost(
                 )
                 TeamConfirmationScreen(navController, scoutingViewModel)
             }
-            composable(AppRoutes.MatchScouting.SCOUT_AUTO) { backStackEntry ->
+            composable(AppRoutes.MatchScouting.SCOUT_MATCH_FORM) { backStackEntry ->
                 val scoutingViewModel = getScoutingViewModel(
                     backStackEntry, navController, AppRoutes.MatchScouting.GRAPH
                 )
-                MatchScoutingScaffold(navController, scoutingViewModel) { innerPadding ->
-                    ScoutAutoScreen(scoutingViewModel, Modifier.padding(innerPadding))
-                }
-            }
-            composable(AppRoutes.MatchScouting.SCOUT_TELEOP) { backStackEntry ->
-                val scoutingViewModel = getScoutingViewModel(
-                    backStackEntry, navController, AppRoutes.MatchScouting.GRAPH
-                )
-                MatchScoutingScaffold(navController, scoutingViewModel) { innerPadding ->
-                    ScoutTeleopScreen(scoutingViewModel, Modifier.padding(innerPadding))
-                }
-            }
-            composable(AppRoutes.MatchScouting.SCOUT_ENDGAME) { backStackEntry ->
-                val scoutingViewModel = getScoutingViewModel(
-                    backStackEntry, navController, AppRoutes.MatchScouting.GRAPH
-                )
-                MatchScoutingScaffold(navController, scoutingViewModel) { innerPadding ->
-                    ScoutEndgameScreen(navController, scoutingViewModel, Modifier.padding(innerPadding))
-                }
+                MatchScoutingScreen(navController, scoutingViewModel)
             }
         }
 

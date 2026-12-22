@@ -1,15 +1,27 @@
 package com.frcteam1939.scouting2026.android.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -17,9 +29,6 @@ import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -29,16 +38,24 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import androidx.navigation.compose.currentBackStackEntryAsState
 import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
-import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.UserInputs
+import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.ButtonBarTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.DropdownFieldTemplate
@@ -56,93 +73,146 @@ import com.frcteam1939.scouting2026.feature.forms.model.RebuiltStartingPosition
 import com.frcteam1939.scouting2026.feature.forms.model.Switch
 import com.frcteam1939.scouting2026.feature.forms.model.Textbox
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
-import kotlin.collections.contains
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private data class MatchTab(val page: String, val icon: ImageVector)
+private val matchTabs = listOf(
+    MatchTab("Auto", Icons.Default.FlashOn),
+    MatchTab("Teleop", Icons.Default.VideogameAsset),
+    MatchTab("Endgame", Icons.Default.EmojiEvents),
+)
 
 @Composable
-fun MatchScoutingBottomBar(navController: NavController, scoutingViewModel: ScoutingViewModel, currentRoute: String?) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.primary) {
-        val items =
-            listOf(
-                Triple(AppRoutes.MatchScouting.SCOUT_AUTO, "Auto", Icons.Default.FlashOn),
-                Triple(
-                    AppRoutes.MatchScouting.SCOUT_TELEOP,
-                    "Teleop",
-                    Icons.Default.VideogameAsset
-                ),
-                Triple(
-                    AppRoutes.MatchScouting.SCOUT_ENDGAME,
-                    "Endgame",
-                    Icons.Default.EmojiEvents
-                ),
-            )
+fun MatchScoutingScreen(navController: NavController, scoutingViewModel: ScoutingViewModel) {
+    val currentPage by scoutingViewModel.currentPage.collectAsState()
+    val team by scoutingViewModel.selectedTeam.collectAsState()
+    var teamName by remember { mutableStateOf("") }
+    var teamAvatar by remember { mutableStateOf<ImageBitmap?>(null) }
+    // Keeps each tab's scroll position
+    val tabStateHolder = rememberSaveableStateHolder()
 
-        items.forEach { (route, label, icon) ->
-            NavigationBarItem(
-                selected = currentRoute == route,
-                onClick = {
-                    navController.navigate(route) {
-                        launchSingleTop = true
-                        restoreState = true
-                        popUpTo(AppRoutes.MatchScouting.SCOUT_AUTO) { saveState = true }
-                    }
-                    scoutingViewModel.changeCurrentPage(newCurrentPage = label)
-                },
-                icon = { Icon(icon, contentDescription = label) },
-                label = { Text(label) },
-                colors = NavigationBarItemDefaults.colors(
-                    // TODO: fix this color bruh (shouldn't be an absolute color)
-                    selectedIconColor = Color(0xFF000000),
-                    unselectedIconColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
-                    selectedTextColor = MaterialTheme.colorScheme.onPrimary,
-                    unselectedTextColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                )
-            )
-        }
+    LaunchedEffect(team) {
+        teamName = getTeamNameByNumber(team)
+        teamAvatar = withContext(Dispatchers.IO) { getTeamAvatar(team) }
     }
-}
 
-@Composable
-fun MatchScoutingScaffold(
-    navController: NavController,
-    scoutingViewModel: ScoutingViewModel,
-    content: @Composable (PaddingValues) -> Unit
-) {
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
+    BackHandler(enabled = currentPage != "Auto") {
+        scoutingViewModel.changeCurrentPage("Auto")
+    }
 
     Scaffold(
         bottomBar = {
-            if (currentRoute in
-                listOf(
-                    AppRoutes.MatchScouting.SCOUT_AUTO,
-                    AppRoutes.MatchScouting.SCOUT_TELEOP,
-                    AppRoutes.MatchScouting.SCOUT_ENDGAME
-                )
+            MatchScoutingBottomBar(
+                currentPage = currentPage,
+                onPageSelected = { scoutingViewModel.changeCurrentPage(it) }
+            )
+        }
+    ) { innerPadding ->
+        tabStateHolder.SaveableStateProvider(currentPage) {
+            Column(
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                MatchScoutingBottomBar(navController, scoutingViewModel, currentRoute)
+                MatchScoutingInfoBar(scoutingViewModel, currentPage, team, teamName, teamAvatar)
+                when (currentPage) {
+                    "Auto" -> ScoutAutoScreen(scoutingViewModel)
+                    "Teleop" -> ScoutTeleopScreen(scoutingViewModel)
+                    "Endgame" -> ScoutEndgameScreen(navController, scoutingViewModel)
+                }
             }
         }
-    ) { innerPadding -> content(innerPadding) }
+    }
 }
 
 @Composable
-fun MatchScoutingInfoBar(
+private fun MatchScoutingBottomBar(currentPage: String, onPageSelected: (String) -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = 472.dp)
+                .fillMaxWidth()
+                .dropShadow(
+                    shape = CircleShape,
+                    shadow = Shadow(
+                        radius = 8.dp,
+                        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
+                        spread = (-2).dp,
+                        offset = DpOffset(x = 0.dp, y = 6.dp)
+                    )
+                )
+                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                .height(64.dp)
+                .padding(horizontal = 8.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            matchTabs.forEach { tab ->
+                val selected = currentPage == tab.page
+                val contentColor =
+                    if (selected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .selectable(
+                            selected = selected,
+                            role = Role.Tab,
+                            onClick = { onPageSelected(tab.page) }
+                        )
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .animateContentSize(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        // The label is only shown on the selected tab
+                        contentDescription = if (selected) null else tab.page,
+                        tint = contentColor
+                    )
+                    if (selected) {
+                        Text(
+                            text = tab.page,
+                            color = contentColor,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchScoutingInfoBar(
     scoutingViewModel: ScoutingViewModel,
-    gameSection: String
+    gameSection: String,
+    team: String,
+    teamName: String,
+    teamAvatar: ImageBitmap?
 ) {
     val matchNumber by scoutingViewModel.matchNumber.collectAsState()
-    var team by remember { mutableStateOf("") }
-    var teamName by remember { mutableStateOf("") }
 
-    LaunchedEffect(matchNumber) {
-        team = scoutingViewModel.getCurrentTeam()
-        teamName = getTeamNameByNumber(team)
-    }
-
-    Row(
+    FlowRow(
         modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(text = "Scouting $gameSection", style = MaterialTheme.typography.headlineLarge)
         Row(
@@ -157,195 +227,183 @@ fun MatchScoutingInfoBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Image(
-            bitmap = getTeamAvatar(team),
-            contentDescription = "Team Avatar",
-            modifier = Modifier.size(32.dp)
-        )
+        Box(modifier = Modifier.size(32.dp)) {
+            teamAvatar?.let {
+                Image(
+                    bitmap = it,
+                    contentDescription = "Team Avatar",
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
         Text(team, style = MaterialTheme.typography.bodyLarge)
         VerticalDivider(color = MaterialTheme.colorScheme.outline)
-        Text(teamName, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            teamName,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
 @Composable
-fun ScoutAutoScreen(scoutingViewModel: ScoutingViewModel, modifier: Modifier = Modifier) {
+private fun ScoutAutoScreen(scoutingViewModel: ScoutingViewModel) {
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp),
-        verticalArrangement = Arrangement.Top,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MatchScoutingInfoBar(scoutingViewModel, gameSection = "Auto")
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            TextboxFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Textbox(
-                    id = 0,
-                    label = "Scouter Name",
-                    singleLine = true,
-                    forceNumberInput = false
-                )
+        TextboxFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Textbox(
+                id = 0,
+                label = "Scouter Name",
+                singleLine = true,
+                forceNumberInput = false
             )
-            RebuiltStartingPositionTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = RebuiltStartingPosition(
-                    id = 1,
-                    label = "Starting Position"
-                )
+        )
+        RebuiltStartingPositionTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = RebuiltStartingPosition(
+                id = 1,
+                label = "Starting Position"
             )
-            SwitchFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Switch(
-                    id = 2,
-                    label = "Robot is preloaded?"
-                )
+        )
+        SwitchFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Switch(
+                id = 2,
+                label = "Robot is preloaded?"
             )
-            CheckboxFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Checkbox(
-                    id = 3,
-                    label = "Robot picks up from...",
-                    options = listOf("Depot", "Outpost", "Alliance Zone (Ground)", "Neutral Zone")
-                )
+        )
+        CheckboxFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Checkbox(
+                id = 3,
+                label = "Robot picks up from...",
+                options = listOf("Depot", "Outpost", "Alliance Zone (Ground)", "Neutral Zone")
             )
-            RebuiltHubScoringFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = RebuiltHubScoring(
-                    id = 4,
-                    label = "Hub Scoring"
-                ),
-                auto = true
+        )
+        RebuiltHubScoringFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = RebuiltHubScoring(
+                id = 4,
+                label = "Hub Scoring"
+            ),
+            auto = true
+        )
+        SwitchFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Switch(
+                id = 5,
+                label = "Robot climbs tower?"
             )
-            SwitchFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Switch(
-                    id = 5,
-                    label = "Robot climbs tower?"
-                )
-            )
-        }
+        )
     }
 }
 
 @Composable
-fun ScoutTeleopScreen(scoutingViewModel: ScoutingViewModel, modifier: Modifier = Modifier) {
+private fun ScoutTeleopScreen(scoutingViewModel: ScoutingViewModel) {
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp),
-        verticalArrangement = Arrangement.Top,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MatchScoutingInfoBar(scoutingViewModel, gameSection = "Teleop")
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            CheckboxFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Checkbox(
-                    id = 0,
-                    label = "Travel",
-                    options = listOf("Under trench?", "Over bump?")
-                )
+        CheckboxFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Checkbox(
+                id = 0,
+                label = "Travel",
+                options = listOf("Under trench?", "Over bump?")
             )
-            SwitchFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Switch(
-                    id = 1,
-                    label = "Difficulty travelling (explain in qualitative)"
-                )
+        )
+        SwitchFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Switch(
+                id = 1,
+                label = "Difficulty travelling (explain in qualitative)"
             )
-            SwitchFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Switch(
-                    id = 2,
-                    label = "Plays defense"
-                )
+        )
+        SwitchFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Switch(
+                id = 2,
+                label = "Plays defense"
             )
-            CheckboxFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Checkbox(
-                    id = 3,
-                    label = "Robot picks up from...",
-                    options = listOf("Depot", "Outpost", "Ground")
-                )
+        )
+        CheckboxFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Checkbox(
+                id = 3,
+                label = "Robot picks up from...",
+                options = listOf("Depot", "Outpost", "Ground")
             )
-            SwitchFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Switch(
-                    id = 4,
-                    label = "Pushes fuel into outpost"
-                )
+        )
+        SwitchFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Switch(
+                id = 4,
+                label = "Pushes fuel into outpost"
             )
-            ButtonBarTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = ButtonBar(
-                    id = 5,
-                    label = "Ferry volume",
-                    options = listOf("Low", "Medium", "High", "Very High")
-                )
+        )
+        ButtonBarTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = ButtonBar(
+                id = 5,
+                label = "Ferry volume",
+                options = listOf("Low", "Medium", "High", "Very High")
             )
-            RebuiltHubScoringFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = RebuiltHubScoring(
-                    id = 6,
-                    label = "Hub Scoring"
-                ),
-                auto = false
-            )
-        }
+        )
+        RebuiltHubScoringFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = RebuiltHubScoring(
+                id = 6,
+                label = "Hub Scoring"
+            ),
+            auto = false
+        )
     }
 }
 
 @Composable
-fun ScoutEndgameScreen(navController: NavController, scoutingViewModel: ScoutingViewModel, modifier: Modifier = Modifier) {
+private fun ScoutEndgameScreen(navController: NavController, scoutingViewModel: ScoutingViewModel) {
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp),
-        verticalArrangement = Arrangement.Top,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MatchScoutingInfoBar(scoutingViewModel, gameSection = "Endgame")
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            DropdownFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Dropdown(
-                    id = 0,
-                    label = "Tower level",
-                    options = listOf("Did not climb", "Level 1", "Level 2", "Level 3")
-                )
+        DropdownFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Dropdown(
+                id = 0,
+                label = "Tower level",
+                options = listOf("Did not climb", "Level 1", "Level 2", "Level 3")
             )
-            SwitchFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Switch(
-                    id = 1,
-                    label = "Robot died during match?"
-                )
+        )
+        SwitchFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Switch(
+                id = 1,
+                label = "Robot died during match?"
             )
-            TextboxFieldTemplate(
-                scoutingViewModel = scoutingViewModel,
-                fieldContent = Textbox(
-                    id = 2,
-                    label = "Qualitative notes",
-                    singleLine = false,
-                    forceNumberInput = false
-                )
+        )
+        TextboxFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = Textbox(
+                id = 2,
+                label = "Qualitative notes",
+                singleLine = false,
+                forceNumberInput = false
             )
-            UserInputs.TextButtonInput(
-                onClick = {
-                    scoutingViewModel.saveMatchData()
-                    navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
-                },
-                text = "Submit Match Data",
-                modifier = Modifier.padding(all = 32.dp)
-            )
-        }
+        )
+        UserInputs.TextButtonInput(
+            onClick = {
+                scoutingViewModel.saveMatchData()
+                navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
+            },
+            text = "Submit Match Data",
+            modifier = Modifier.padding(all = 32.dp)
+        )
     }
 }
