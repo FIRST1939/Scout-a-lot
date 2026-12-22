@@ -1,6 +1,7 @@
 package com.frcteam1939.scouting2026.android.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -643,6 +643,7 @@ object UserInputs {
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun DropdownTextBarInput(
         options: List<String>,
@@ -651,54 +652,71 @@ object UserInputs {
         text: String
     ) {
         var expanded by remember { mutableStateOf(false) }
-        var selectedOption by remember { mutableStateOf(selectedOption) }
+        var currentOption by remember(selectedOption) { mutableStateOf(selectedOption) }
 
-        Divider(thickness = 1.dp)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(all = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Text(
-                text = text,
-                modifier = Modifier.weight(1f)
-            )
-            Box(modifier = Modifier.widthIn(max = if (isCompactWidth()) 200.dp else 320.dp)) {
-                OutlinedButton(
-                    onClick = { expanded = true },
-                ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (text.isNotEmpty()) {
                     Text(
-                        text = selectedOption,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = "Dropdown arrow"
+                        text,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
-                DropdownMenu(
+                ExposedDropdownMenuBox(
                     expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                    content = {
+                    onExpandedChange = { expanded = it }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .border(
+                                width = if (expanded) 2.dp else 1.dp,
+                                color = if (expanded) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant,
+                                shape = MaterialTheme.shapes.medium
+                            )
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = currentOption,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded)
+                    }
+                    ExposedDropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        shape = MaterialTheme.shapes.medium,
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
                         options.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option) },
+                                text = { Text(option, style = MaterialTheme.typography.bodyLarge) },
                                 onClick = {
                                     onOptionSelected(option)
-                                    selectedOption = option
-                                    expanded = false // Close the menu
-                                },
+                                    currentOption = option
+                                    expanded = false
+                                }
                             )
                         }
                     }
-                )
+                }
             }
         }
-        Divider(thickness = 1.dp)
     }
 }
 
