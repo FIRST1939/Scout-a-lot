@@ -1,8 +1,8 @@
-# Scout-a-Lot
+# Scout-a-lot
 
 **Scout a lot. Know a lot.**
 
-Scout-a-Lot is open-source scouting software for *FIRST* Robotics Competition (FRC) teams, built by [FRC Team 1939, The Kuhnights](https://www.frcteam1939.com/). Scouts collect match and pit data on their phones, sync it between devices without venue Wi-Fi, and turn it into stats a drive team can use.
+Scout-a-lot is open-source scouting software for *FIRST* Robotics Competition (FRC) teams, built by [FRC Team 1939, The Kuhnights](https://www.frcteam1939.com/). Scouts collect match and pit data on their phones, sync it between devices without venue Wi-Fi, and turn it into stats a drive team can use.
 
 [Website](https://www.scoutalot.com) · [Docs](https://docs.scoutalot.com)
 
@@ -51,7 +51,7 @@ Scout-a-Lot is open-source scouting software for *FIRST* Robotics Competition (F
 
 ## Contributing
 
-Scout-a-Lot is free to copy and edit. We are not currently taking community contributions, but we plan to allow contributions in the future.
+Scout-a-lot is free to copy and edit. We are not currently taking community contributions, but we plan to allow contributions in the future.
 
 ## Credits
 

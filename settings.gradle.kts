@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Scouting2026"
+rootProject.name = "Scout-a-lot"
 include(":androidApp")
 include(":shared")

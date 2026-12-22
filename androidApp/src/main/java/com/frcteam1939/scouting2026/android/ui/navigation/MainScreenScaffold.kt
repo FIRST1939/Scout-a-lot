@@ -98,7 +98,7 @@ fun MainScreenScaffold(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("Bunny Scout") }, navigationIcon = {
+                    title = { Text("Scout-a-lot") }, navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
                             Icon(
                                 imageVector = Icons.Default.Menu, contentDescription = "Menu"
