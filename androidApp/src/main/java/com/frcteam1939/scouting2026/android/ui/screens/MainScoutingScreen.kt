@@ -6,18 +6,15 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,25 +26,19 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.VideogameAsset
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -65,11 +56,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.ui.CompactTypography
 import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
@@ -78,8 +67,10 @@ import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.ButtonBarTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.DropdownFieldTemplate
+import com.frcteam1939.scouting2026.android.ui.templates.FormPageHeader
 import com.frcteam1939.scouting2026.android.ui.templates.RebuiltHubScoringFieldTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.RebuiltStartingPositionTemplate
+import com.frcteam1939.scouting2026.android.ui.templates.SubmitFormButton
 import com.frcteam1939.scouting2026.android.ui.templates.SwitchFieldTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.TextboxFieldTemplate
 import com.frcteam1939.scouting2026.android.utils.getTeamAvatar
@@ -303,46 +294,15 @@ private fun MatchScoutingInfoBar(
 ) {
     val matchNumber by scoutingViewModel.matchNumber.collectAsState()
 
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
+    FormPageHeader(
+        // The short title leaves room for the tags on phones
+        title = if (isCompactWidth()) gameSection else "Scouting $gameSection",
+        team = team,
+        teamName = teamName,
+        teamAvatar = teamAvatar
     ) {
-        Text(
-            // The short title leaves room for the tags on phones
-            text = if (isCompactWidth()) gameSection else "Scouting $gameSection",
-            style = MaterialTheme.typography.headlineLarge
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TagsAndWarnings.MatchNumberTag(matchNumber, "qm") //TODO: Make this adaptively change by match type
-            TagsAndWarnings.RobotAssignmentTag(scoutingViewModel.deviceRobotAssignment)
-        }
-    }
-    Row(
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).fillMaxWidth().height(32.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(modifier = Modifier.size(32.dp)) {
-            teamAvatar?.let {
-                Image(
-                    bitmap = it,
-                    contentDescription = "Team Avatar",
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
-        Text(team, style = MaterialTheme.typography.bodyLarge)
-        VerticalDivider(color = MaterialTheme.colorScheme.outline)
-        Text(
-            teamName,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        TagsAndWarnings.MatchNumberTag(matchNumber, "qm") //TODO: Make this adaptively change by match type
+        TagsAndWarnings.RobotAssignmentTag(scoutingViewModel.deviceRobotAssignment)
     }
 }
 
@@ -469,32 +429,6 @@ private fun ScoutTeleopScreen(scoutingViewModel: ScoutingViewModel) {
 private fun ScoutEndgameScreen(navController: NavController, scoutingViewModel: ScoutingViewModel) {
     val team by scoutingViewModel.selectedTeam.collectAsState()
     val matchNumber by scoutingViewModel.matchNumber.collectAsState()
-    var confirmSubmit by rememberSaveable { mutableStateOf(false) }
-
-    if (confirmSubmit) {
-        AlertDialog(
-            onDismissRequest = { confirmSubmit = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Submit match data?") },
-            text = { Text("This saves your answers for team $team in match $matchNumber.") },
-            confirmButton = {
-                Button(
-                    onClick = dropUnlessResumed {
-                        confirmSubmit = false
-                        scoutingViewModel.saveMatchData()
-                        navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
-                    }
-                ) {
-                    Text("Submit")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmSubmit = false }) {
-                    Text("Keep editing")
-                }
-            }
-        )
-    }
 
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -525,17 +459,14 @@ private fun ScoutEndgameScreen(navController: NavController, scoutingViewModel: 
                 forceNumberInput = false
             )
         )
-        Button(
-            onClick = { confirmSubmit = true },
-            modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 56.dp),
-            shape = MaterialTheme.shapes.large
-        ) {
-            Text(text = "Submit Match Data", style = MaterialTheme.typography.labelLarge)
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.Send,
-                contentDescription = null,
-                modifier = Modifier.padding(start = 12.dp)
-            )
-        }
+        SubmitFormButton(
+            text = "Submit Match Data",
+            confirmTitle = "Submit match data?",
+            confirmText = "This saves your answers for team $team in match $matchNumber.",
+            onSubmit = {
+                scoutingViewModel.saveMatchData()
+                navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
+            }
+        )
     }
 }

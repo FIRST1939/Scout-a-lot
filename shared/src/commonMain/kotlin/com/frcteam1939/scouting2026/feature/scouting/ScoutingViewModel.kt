@@ -236,6 +236,11 @@ class ScoutingViewModel(
         }
     }
 
+    suspend fun hasUnsavedPitData(): Boolean {
+        val savedData = scoutedDataRepository.getPitData(selectedTeam.value, "OKC Pit Form 2026", currentEvent).first()?.scoutedData
+        return pitJson.value != Json.decodeFromString<List<Field>>(savedData ?: DEFAULT_FORM_PIT_JSON)
+    }
+
     fun saveMatchData() {
         scoutedDataRepository.insertMatchData(
             ScoutedData(

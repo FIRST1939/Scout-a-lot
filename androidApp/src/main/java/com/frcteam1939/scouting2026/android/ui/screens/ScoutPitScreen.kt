@@ -1,56 +1,68 @@
 package com.frcteam1939.scouting2026.android.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Divider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
+import com.frcteam1939.scouting2026.android.ui.CompactTypography
+import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
 import com.frcteam1939.scouting2026.android.ui.UserInputs
+import com.frcteam1939.scouting2026.android.ui.WarningBox
+import com.frcteam1939.scouting2026.android.ui.isCompactWidth
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
+import com.frcteam1939.scouting2026.android.ui.templates.FormPageHeader
+import com.frcteam1939.scouting2026.android.ui.templates.SubmitFormButton
 import com.frcteam1939.scouting2026.android.ui.templates.TextboxFieldTemplate
+import com.frcteam1939.scouting2026.android.utils.getTeamAvatar
+import com.frcteam1939.scouting2026.feature.events.getTeamNameByNumber
 import com.frcteam1939.scouting2026.feature.forms.model.Checkbox
 import com.frcteam1939.scouting2026.feature.forms.model.Textbox
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
-import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import com.frcteam1939.scouting2026.android.ui.WarningBox
-import com.frcteam1939.scouting2026.android.utils.getTeamAvatar
-import com.frcteam1939.scouting2026.feature.events.getTeamNameByNumber
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ScoutPitScreen(scoutingViewModel: ScoutingViewModel, navController: NavController) {
@@ -174,46 +186,107 @@ fun ScoutPitScreen(scoutingViewModel: ScoutingViewModel, navController: NavContr
 
 @Composable
 fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavController) {
+    val team by scoutingViewModel.selectedTeam.collectAsState()
+    var teamName by remember { mutableStateOf("") }
+    var teamAvatar by remember { mutableStateOf<ImageBitmap?>(null) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    fun leaveForm() {
+        navController.popBackStack(AppRoutes.PitScouting.SCOUT_PITS, inclusive = false)
+    }
+
+    fun cancelForm() {
+        coroutineScope.launch {
+            if (scoutingViewModel.hasUnsavedPitData()) confirmDiscard = true else leaveForm()
+        }
+    }
+
+    BackHandler { cancelForm() }
+
+    LaunchedEffect(team) {
+        teamName = getTeamNameByNumber(team)
+        teamAvatar = withContext(Dispatchers.IO) { getTeamAvatar(team) }
+    }
+
+    MaterialTheme(
+        typography = if (isCompactWidth()) CompactTypography else MaterialTheme.typography
+    ) {
+        if (confirmDiscard) {
+            AlertDialog(
+                onDismissRequest = { confirmDiscard = false },
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text("Discard your answers?") },
+                text = { Text("Your changes for team $team haven't been submitted.") },
+                confirmButton = {
+                    Button(
+                        onClick = dropUnlessResumed {
+                            confirmDiscard = false
+                            leaveForm()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) {
+                        Text("Discard")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDiscard = false }) {
+                        Text("Keep editing")
+                    }
+                }
+            )
+        }
+
+        Scaffold { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .imePadding()
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                FormPageHeader(
+                    title = "Pit Scouting",
+                    team = team,
+                    teamName = teamName,
+                    teamAvatar = teamAvatar
+                ) {
+                    TagsAndWarnings.RobotAssignmentTag(scoutingViewModel.deviceRobotAssignment)
+                    OutlinedButton(
+                        onClick = dropUnlessResumed { cancelForm() },
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(horizontal = 16.dp)
+                    ) {
+                        Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                PitFormFields(scoutingViewModel, team, navController)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PitFormFields(scoutingViewModel: ScoutingViewModel, team: String, navController: NavController) {
     Column(
-        modifier = Modifier
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(top = 32.dp),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        UserInputs.DoubleOutlinedButtonTextBarInput(
-            text = scoutingViewModel.selectedTeam.collectAsState().value,
-            buttonOneText = "Submit",
-            onButtonOneClick = {
-                scoutingViewModel.savePitData(scoutingViewModel.selectedTeam.value)
-                navController.popBackStack(AppRoutes.PitScouting.SCOUT_PITS, inclusive = false)
-            },
-            iconOne = Icons.Default.Check,
-            buttonTwoText = "Cancel",
-            onButtonTwoClick = {
-                navController.popBackStack(AppRoutes.PitScouting.SCOUT_PITS, inclusive = false)
-            },
-            iconTwo = Icons.Default.Clear,
-        )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
-        Text(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally),
-            text = "Scouter Name(s)",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
         TextboxFieldTemplate(
             scoutingViewModel = scoutingViewModel,
             fieldContent = Textbox(
                 id = 0,
-                label = "Type here",
-                singleLine = true,
-                forceNumberInput = false
+                label = "Scouter name(s)",
+                singleLine = true
             )
         )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
         CheckboxFieldTemplate(
             scoutingViewModel = scoutingViewModel,
             fieldContent = Checkbox(
@@ -222,51 +295,32 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
                 options = listOf("Depot", "Outpost", "Ground")
             )
         )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
-        Text(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally),
-            text = "(Realistic) Approximate Fuel Capacity",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
         TextboxFieldTemplate(
             scoutingViewModel = scoutingViewModel,
             fieldContent = Textbox(
                 id = 2,
-                label = "Type here",
+                label = "Approximate fuel capacity (be realistic)",
                 singleLine = true,
                 forceNumberInput = true,
                 characterLimit = 3
             )
         )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
         CheckboxFieldTemplate(
             scoutingViewModel = scoutingViewModel,
             fieldContent = Checkbox(
                 id = 3,
-                label = "Where can the robot travel",
+                label = "Where can the robot travel?",
                 options = listOf("Under trench", "Over bump")
             )
-        )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
-        Text(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally),
-            text = "Robot's Drivetrain",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
         )
         TextboxFieldTemplate(
             scoutingViewModel = scoutingViewModel,
             fieldContent = Textbox(
                 id = 4,
-                label = "Type here",
-                singleLine = true,
-                forceNumberInput = false
+                label = "Drivetrain",
+                singleLine = true
             )
         )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
         CheckboxFieldTemplate(
             scoutingViewModel = scoutingViewModel,
             fieldContent = Checkbox(
@@ -275,57 +329,37 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
                 options = listOf("1", "2", "3")
             )
         )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
-        Text(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally),
-            text = "Auto Capabilities?",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
         TextboxFieldTemplate(
             scoutingViewModel = scoutingViewModel,
             fieldContent = Textbox(
                 id = 6,
-                label = "Type here",
-                singleLine = false,
-                forceNumberInput = false
+                label = "Auto capabilities",
+                singleLine = false
             )
-        )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
-        Text(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally),
-            text = "Any other notes go here:",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
         )
         TextboxFieldTemplate(
             scoutingViewModel = scoutingViewModel,
             fieldContent = Textbox(
                 id = 7,
-                label = "Type here",
-                singleLine = false,
-                forceNumberInput = false
+                label = "Any other notes",
+                singleLine = false
             )
         )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
-        Text(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(start = 10.dp, end = 10.dp, ),
-            text = "Ask the team if you can take a picture of their robot. Take it with this tablet.",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(bottom = 100.dp, start = 10.dp, end = 10.dp, ),
-            text = "Please make sure the team number is visible in the photo.",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
+        UserInputs.InputCard("Robot photo") {
+            Text(
+                text = "Ask the team if you can take a picture of their robot with this device. " +
+                    "Make sure the team number is visible in the photo.",
+                style = MaterialTheme.typography.bodyLarge
             )
-        Divider(thickness = 4.dp, color = MaterialTheme.colorScheme.primary)
+        }
+        SubmitFormButton(
+            text = "Submit Pit Data",
+            confirmTitle = "Submit pit data?",
+            confirmText = "This saves your answers for team $team.",
+            onSubmit = {
+                scoutingViewModel.savePitData(team)
+                navController.popBackStack(AppRoutes.PitScouting.SCOUT_PITS, inclusive = false)
+            }
+        )
     }
 }
