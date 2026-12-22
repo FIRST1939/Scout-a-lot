@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,13 +29,17 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.VideogameAsset
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -63,9 +69,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
-import com.frcteam1939.scouting2026.android.ui.UserInputs
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.ButtonBarTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
@@ -450,6 +456,35 @@ private fun ScoutTeleopScreen(scoutingViewModel: ScoutingViewModel) {
 
 @Composable
 private fun ScoutEndgameScreen(navController: NavController, scoutingViewModel: ScoutingViewModel) {
+    val team by scoutingViewModel.selectedTeam.collectAsState()
+    val matchNumber by scoutingViewModel.matchNumber.collectAsState()
+    var confirmSubmit by rememberSaveable { mutableStateOf(false) }
+
+    if (confirmSubmit) {
+        AlertDialog(
+            onDismissRequest = { confirmSubmit = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Submit match data?") },
+            text = { Text("This saves your answers for team $team in match $matchNumber.") },
+            confirmButton = {
+                Button(
+                    onClick = dropUnlessResumed {
+                        confirmSubmit = false
+                        scoutingViewModel.saveMatchData()
+                        navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
+                    }
+                ) {
+                    Text("Submit")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSubmit = false }) {
+                    Text("Keep editing")
+                }
+            }
+        )
+    }
+
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -479,13 +514,17 @@ private fun ScoutEndgameScreen(navController: NavController, scoutingViewModel: 
                 forceNumberInput = false
             )
         )
-        UserInputs.TextButtonInput(
-            onClick = {
-                scoutingViewModel.saveMatchData()
-                navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
-            },
-            text = "Submit Match Data",
-            modifier = Modifier.padding(all = 32.dp)
-        )
+        Button(
+            onClick = { confirmSubmit = true },
+            modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 56.dp),
+            shape = MaterialTheme.shapes.large
+        ) {
+            Text(text = "Submit Match Data", style = MaterialTheme.typography.labelLarge)
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Send,
+                contentDescription = null,
+                modifier = Modifier.padding(start = 12.dp)
+            )
+        }
     }
 }
