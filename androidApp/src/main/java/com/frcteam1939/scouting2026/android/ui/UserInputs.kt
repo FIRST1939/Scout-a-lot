@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -35,6 +34,18 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+
+// True on phones, false on tablets
+@Composable
+fun isCompactWidth(): Boolean = LocalConfiguration.current.screenWidthDp < 600
 
 object UserInputs {
     @Composable
@@ -100,12 +111,14 @@ object UserInputs {
         onOptionSelected: (String) -> Unit,
         modifier: Modifier = Modifier
     ) {
+        val spacing = if (isCompactWidth()) 8.dp else 16.dp
+
         Column(modifier.selectableGroup()) {
             radioOptions.forEach { text ->
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .selectable(
                             selected = (text == selectedOption),
                             onClick = { onOptionSelected(text) },
@@ -113,7 +126,7 @@ object UserInputs {
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() }
                         )
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = spacing),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(
@@ -123,7 +136,7 @@ object UserInputs {
                     Text(
                         text = text,
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(start = 16.dp)
+                        modifier = Modifier.padding(start = spacing)
                     )
                 }
             }
@@ -141,6 +154,9 @@ object UserInputs {
         maxSelected: Int,
         minSelected: Int,
         ) {
+        // Long options get their own row on phones
+        val columns = if (isCompactWidth() && checkboxOptions.any { it.length > 14 }) 1 else 2
+
         Surface(
             modifier = modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
@@ -158,16 +174,19 @@ object UserInputs {
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                Column(modifier.selectableGroup()) {
-                    checkboxOptions.chunked(2).forEachIndexed { index, option ->
+                Column(
+                    modifier = modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    checkboxOptions.chunked(columns).forEachIndexed { index, option ->
                         Row(
-                            Modifier.fillMaxWidth().height(56.dp),
+                            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                             horizontalArrangement = Arrangement.SpaceAround
                         ) {
                             option.forEachIndexed { offset, text ->
-                                val trueIndex = index*2 + offset
+                                val trueIndex = index * columns + offset
                                 Surface(
-                                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                                    modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 4.dp),
                                     shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.surface,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -175,7 +194,7 @@ object UserInputs {
                                     Row(
                                         Modifier
                                             .fillMaxWidth()
-                                            .height(48.dp)
+                                            .heightIn(min = 48.dp)
                                             .selectable(
                                                 selected = (checked[trueIndex]),
                                                 onClick = {
@@ -187,7 +206,7 @@ object UserInputs {
                                                 indication = ripple(color = MaterialTheme.colorScheme.primary),
                                                 interactionSource = remember { MutableInteractionSource() }
                                             )
-                                            .padding(horizontal = 16.dp),
+                                            .padding(horizontal = 16.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Checkbox(
@@ -214,8 +233,11 @@ object UserInputs {
         label: String,
         options: List<String>,
         selectedOption: Int?,
+        icons: List<Int> = emptyList(),
         onOptionSelected: (Int) -> Unit
     ) {
+        val columns = if (isCompactWidth() && options.size > 3) 2 else options.size.coerceAtLeast(1)
+
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
@@ -233,35 +255,49 @@ object UserInputs {
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    options.forEachIndexed { index, option ->
-                        val selected = index == selectedOption
-                        Surface(
-                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                            onClick = { onOptionSelected(index) },
-                            shape = RoundedCornerShape(9999.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surface,
-                            contentColor = if (selected)
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            else
-                                MaterialTheme.colorScheme.onSurface,
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant
-                            )
-                        ) {
-                            Text(
-                                text = option,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                options.withIndex().chunked(columns).forEach { rowOptions ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        rowOptions.forEach { (index, option) ->
+                            val selected = index == selectedOption
+                            Column(
+                                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                icons.getOrNull(index)?.let {
+                                    Icon(
+                                        painter = painterResource(id = it),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(72.dp)
+                                    )
+                                }
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { onOptionSelected(index) },
+                                    shape = CircleShape,
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surface,
+                                    contentColor = if (selected)
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    else
+                                        MaterialTheme.colorScheme.onSurface,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                ) {
+                                    Text(
+                                        text = option,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+                                        textAlign = TextAlign.Center,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -393,10 +429,14 @@ object UserInputs {
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = text, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f)
+                )
                 Switch(checked = checked, onCheckedChange = onCheckedChange)
             }
         }
@@ -618,20 +658,22 @@ object UserInputs {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(all = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = text,
-                modifier = Modifier.weight(2f)
+                modifier = Modifier.weight(1f)
             )
-            Box(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.widthIn(max = if (isCompactWidth()) 200.dp else 320.dp)) {
                 OutlinedButton(
                     onClick = { expanded = true },
                 ) {
                     Text(
                         text = selectedOption,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,

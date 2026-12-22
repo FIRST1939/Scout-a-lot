@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,6 +40,8 @@ import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
 import com.frcteam1939.scouting2026.android.R
 import com.frcteam1939.scouting2026.feature.forms.model.ButtonBar
 import com.frcteam1939.scouting2026.feature.forms.model.RebuiltStartingPosition
+import com.frcteam1939.scouting2026.android.ui.isCompactWidth
+import androidx.compose.material3.VerticalDivider
 
 @Composable
 fun TextboxFieldTemplate(scoutingViewModel: ScoutingViewModel, fieldContent: Textbox) {
@@ -395,39 +396,14 @@ fun RebuiltHubScoringFieldTemplate(
             }
         }
         Divider()
-        Text(text = "Accuracy", style = MaterialTheme.typography.bodyLarge)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val iconResources = listOf(
-                R.drawable.accuracy_low_light to "Low Accuracy",
-                R.drawable.accuracy_med_light to "Medium Accuracy",
-                R.drawable.accuracy_high_light to "High Accuracy",
-                R.drawable.accuracy_vehigh_light to "Very High Accuracy"
-            )
-
-            iconResources.forEachIndexed { index, (drawableId, contentDesc) ->
-                Icon(
-                    painter = painterResource(id = drawableId),
-                    contentDescription = contentDesc,
-                    modifier = Modifier
-                        .size(80.dp)
-                        .padding(horizontal = 4.dp)
-                )
-
-                if (index < iconResources.size - 1) {
-                    Divider(
-                        modifier = Modifier
-                            .height(72.dp)
-                            .width(1.dp)
-                    )
-                }
-            }
-        }
-        UserInputs.SingleSelectButtonBarInput(
-            label = "",
+        HubRatingInput(
+            label = "Accuracy",
+            icons = listOf(
+                R.drawable.accuracy_low_light,
+                R.drawable.accuracy_med_light,
+                R.drawable.accuracy_high_light,
+                R.drawable.accuracy_vehigh_light,
+            ),
             options = accuracyOptions,
             selectedOption = accuracy,
             onOptionSelected = {
@@ -436,39 +412,14 @@ fun RebuiltHubScoringFieldTemplate(
             }
         )
         Divider()
-        Text(text = "Speed", style = MaterialTheme.typography.bodyLarge)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val iconResources = listOf(
-                R.drawable.speed_slow_light to "Slow Speed",
-                R.drawable.speed_med_light to "Medium Speed",
-                R.drawable.speed_fast_light to "Fast Speed",
-                R.drawable.speed_vefast_light to "Very Fast Speed"
-            )
-
-            iconResources.forEachIndexed { index, (drawableId, contentDesc) ->
-                Icon(
-                    painter = painterResource(id = drawableId),
-                    contentDescription = contentDesc,
-                    modifier = Modifier
-                        .size(80.dp)
-                        .padding(horizontal = 4.dp)
-                )
-
-                if (index < iconResources.size - 1) {
-                    Divider(
-                        modifier = Modifier
-                            .height(72.dp)
-                            .width(1.dp)
-                    )
-                }
-            }
-        }
-        UserInputs.SingleSelectButtonBarInput(
-            label = "",
+        HubRatingInput(
+            label = "Speed",
+            icons = listOf(
+                R.drawable.speed_slow_light,
+                R.drawable.speed_med_light,
+                R.drawable.speed_fast_light,
+                R.drawable.speed_vefast_light,
+            ),
             options = speedOptions,
             selectedOption = speed,
             onOptionSelected = {
@@ -477,6 +428,48 @@ fun RebuiltHubScoringFieldTemplate(
             }
         )
     }
+}
+
+@Composable
+private fun HubRatingInput(
+    label: String,
+    icons: List<Int>,
+    options: List<String>,
+    selectedOption: Int?,
+    onOptionSelected: (Int) -> Unit
+) {
+    val compact = isCompactWidth()
+
+    Text(text = label, style = MaterialTheme.typography.bodyLarge)
+    if (!compact) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            icons.forEachIndexed { index, icon ->
+                Icon(
+                    painter = painterResource(id = icon),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(80.dp)
+                        .padding(horizontal = 4.dp)
+                )
+
+                if (index < icons.size - 1) {
+                    VerticalDivider(modifier = Modifier.height(72.dp))
+                }
+            }
+        }
+    }
+    UserInputs.SingleSelectButtonBarInput(
+        label = "",
+        options = options,
+        selectedOption = selectedOption,
+        // Phones wrap the options, so each icon has to sit with its own button
+        icons = if (compact) icons else emptyList(),
+        onOptionSelected = onOptionSelected
+    )
 }
 
 @Composable
@@ -524,7 +517,7 @@ fun RebuiltStartingPositionTemplate(
                 radioOptions = startingPositions,
                 selectedOption = selectedPosition,
                 onOptionSelected = { scoutingViewModel.saveFieldValue(fieldContent.id, it) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(if (isCompactWidth()) 1.4f else 1f)
             )
         }
     }
