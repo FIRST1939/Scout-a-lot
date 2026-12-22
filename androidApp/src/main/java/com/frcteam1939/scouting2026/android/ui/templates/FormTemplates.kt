@@ -265,6 +265,8 @@ fun parseRebuiltHubData(input: String): List<List<List<Int?>>> {
     }
 }
 
+// The logic here is genuinely terrible and should be refactored (eventually)
+// Requires changing how we handle RebuiltHubScoring field content :)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RebuiltHubScoringFieldTemplate(
