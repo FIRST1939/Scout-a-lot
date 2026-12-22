@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,11 +28,14 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.VideogameAsset
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -59,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.ui.CompactTypography
 import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
@@ -66,6 +73,7 @@ import com.frcteam1939.scouting2026.android.ui.isCompactWidth
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.ButtonBarTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
+import com.frcteam1939.scouting2026.android.ui.templates.DiscardAnswersDialog
 import com.frcteam1939.scouting2026.android.ui.templates.DropdownFieldTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.FormPageHeader
 import com.frcteam1939.scouting2026.android.ui.templates.RebuiltHubScoringFieldTemplate
@@ -102,6 +110,7 @@ fun MatchScoutingScreen(navController: NavController, scoutingViewModel: Scoutin
     val team by scoutingViewModel.selectedTeam.collectAsState()
     var teamName by remember { mutableStateOf("") }
     var teamAvatar by remember { mutableStateOf<ImageBitmap?>(null) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     // Keeps each tab's scroll position
     val tabStateHolder = rememberSaveableStateHolder()
 
@@ -125,13 +134,30 @@ fun MatchScoutingScreen(navController: NavController, scoutingViewModel: Scoutin
         teamAvatar = withContext(Dispatchers.IO) { getTeamAvatar(team) }
     }
 
-    BackHandler(enabled = selectedPage != "Auto") {
-        selectedPage = "Auto"
+    fun exitMatch() {
+        navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
+    }
+
+    BackHandler {
+        when {
+            selectedPage != "Auto" -> selectedPage = "Auto"
+            scoutingViewModel.hasUnsavedMatchData() -> confirmDiscard = true
+            else -> navController.popBackStack()
+        }
     }
 
     MaterialTheme(
         typography = if (isCompactWidth()) CompactTypography else MaterialTheme.typography
     ) {
+        if (confirmDiscard) {
+            DiscardAnswersDialog(
+                title = "Exit without saving?",
+                text = "Everything you entered for team $team in this match will be deleted.",
+                onDismiss = { confirmDiscard = false },
+                onDiscard = { exitMatch() }
+            )
+        }
+
         Scaffold(
             bottomBar = {
                 MatchScoutingBottomBar(
@@ -154,7 +180,13 @@ fun MatchScoutingScreen(navController: NavController, scoutingViewModel: Scoutin
                     when (currentPage) {
                         "Auto" -> ScoutAutoScreen(scoutingViewModel)
                         "Teleop" -> ScoutTeleopScreen(scoutingViewModel)
-                        "Endgame" -> ScoutEndgameScreen(navController, scoutingViewModel)
+                        "Endgame" -> ScoutEndgameScreen(
+                            navController = navController,
+                            scoutingViewModel = scoutingViewModel,
+                            onExit = {
+                                if (scoutingViewModel.hasUnsavedMatchData()) confirmDiscard = true else exitMatch()
+                            }
+                        )
                     }
                 }
             }
@@ -426,7 +458,11 @@ private fun ScoutTeleopScreen(scoutingViewModel: ScoutingViewModel) {
 }
 
 @Composable
-private fun ScoutEndgameScreen(navController: NavController, scoutingViewModel: ScoutingViewModel) {
+private fun ScoutEndgameScreen(
+    navController: NavController,
+    scoutingViewModel: ScoutingViewModel,
+    onExit: () -> Unit
+) {
     val team by scoutingViewModel.selectedTeam.collectAsState()
     val matchNumber by scoutingViewModel.matchNumber.collectAsState()
 
@@ -468,5 +504,18 @@ private fun ScoutEndgameScreen(navController: NavController, scoutingViewModel: 
                 navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
             }
         )
+        OutlinedButton(
+            onClick = dropUnlessResumed { onExit() },
+            modifier = Modifier.padding(top = 24.dp).heightIn(min = 48.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(text = "Exit without saving", style = MaterialTheme.typography.labelMedium)
+        }
     }
 }

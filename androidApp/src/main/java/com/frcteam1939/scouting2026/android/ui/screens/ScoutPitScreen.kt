@@ -18,8 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
@@ -27,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,6 +49,7 @@ import com.frcteam1939.scouting2026.android.ui.WarningBox
 import com.frcteam1939.scouting2026.android.ui.isCompactWidth
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
+import com.frcteam1939.scouting2026.android.ui.templates.DiscardAnswersDialog
 import com.frcteam1939.scouting2026.android.ui.templates.FormPageHeader
 import com.frcteam1939.scouting2026.android.ui.templates.SubmitFormButton
 import com.frcteam1939.scouting2026.android.ui.templates.TextboxFieldTemplate
@@ -213,30 +211,11 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
         typography = if (isCompactWidth()) CompactTypography else MaterialTheme.typography
     ) {
         if (confirmDiscard) {
-            AlertDialog(
-                onDismissRequest = { confirmDiscard = false },
-                containerColor = MaterialTheme.colorScheme.surface,
-                title = { Text("Discard your answers?") },
-                text = { Text("Your changes for team $team haven't been submitted.") },
-                confirmButton = {
-                    Button(
-                        onClick = dropUnlessResumed {
-                            confirmDiscard = false
-                            leaveForm()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
-                    ) {
-                        Text("Discard")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmDiscard = false }) {
-                        Text("Keep editing")
-                    }
-                }
+            DiscardAnswersDialog(
+                title = "Discard your answers?",
+                text = "Your changes for team $team haven't been submitted.",
+                onDismiss = { confirmDiscard = false },
+                onDiscard = { leaveForm() }
             )
         }
 

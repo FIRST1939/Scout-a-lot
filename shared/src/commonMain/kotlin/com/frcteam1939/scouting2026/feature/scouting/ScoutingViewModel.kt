@@ -241,6 +241,12 @@ class ScoutingViewModel(
         return pitJson.value != Json.decodeFromString<List<Field>>(savedData ?: DEFAULT_FORM_PIT_JSON)
     }
 
+    fun hasUnsavedMatchData(): Boolean {
+        return matchAutoJson.value != Json.decodeFromString<List<Field>>(DEFAULT_FORM_MATCH_AUTO_JSON) ||
+            matchTeleopJson.value != Json.decodeFromString<List<Field>>(DEFAULT_FORM_MATCH_TELEOP_JSON) ||
+            matchEndgameJson.value != Json.decodeFromString<List<Field>>(DEFAULT_FORM_MATCH_ENDGAME_JSON)
+    }
+
     fun saveMatchData() {
         scoutedDataRepository.insertMatchData(
             ScoutedData(
