@@ -85,6 +85,19 @@ private val ScoutTypography = Typography(
     titleMedium = Tag, titleSmall = Tag, labelMedium = Tag, labelSmall = Tag,
 )
 
+// Text for forms on small devices
+val CompactTypography = Typography(
+    displayMedium = style(36, FontWeight.Normal),
+    displaySmall = style(32, FontWeight.Bold),
+    headlineLarge = style(28, FontWeight.Normal),
+    headlineMedium = style(22, FontWeight.Medium), headlineSmall = style(22, FontWeight.Medium),
+    titleLarge = style(18, FontWeight.Medium), labelLarge = style(16, FontWeight.Medium),
+    bodyLarge = style(16, FontWeight.Normal),
+    bodyMedium = style(14, FontWeight.Normal), bodySmall = style(14, FontWeight.Normal),
+    titleMedium = style(14, FontWeight.Medium), titleSmall = style(14, FontWeight.Medium),
+    labelMedium = style(14, FontWeight.Medium), labelSmall = style(14, FontWeight.Medium),
+)
+
 @Composable
 fun MyApplicationTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

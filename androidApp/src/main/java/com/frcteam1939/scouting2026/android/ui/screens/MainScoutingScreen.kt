@@ -71,7 +71,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
+import com.frcteam1939.scouting2026.android.ui.CompactTypography
 import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
+import com.frcteam1939.scouting2026.android.ui.isCompactWidth
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.ButtonBarTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
@@ -136,29 +138,33 @@ fun MatchScoutingScreen(navController: NavController, scoutingViewModel: Scoutin
         selectedPage = "Auto"
     }
 
-    Scaffold(
-        bottomBar = {
-            MatchScoutingBottomBar(
-                selectedPage = selectedPage,
-                onPageSelected = { selectedPage = it }
-            )
-        }
-    ) { innerPadding ->
-        tabStateHolder.SaveableStateProvider(currentPage) {
-            Column(
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = formAlpha.value }
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                MatchScoutingInfoBar(scoutingViewModel, currentPage, team, teamName, teamAvatar)
-                when (currentPage) {
-                    "Auto" -> ScoutAutoScreen(scoutingViewModel)
-                    "Teleop" -> ScoutTeleopScreen(scoutingViewModel)
-                    "Endgame" -> ScoutEndgameScreen(navController, scoutingViewModel)
+    MaterialTheme(
+        typography = if (isCompactWidth()) CompactTypography else MaterialTheme.typography
+    ) {
+        Scaffold(
+            bottomBar = {
+                MatchScoutingBottomBar(
+                    selectedPage = selectedPage,
+                    onPageSelected = { selectedPage = it }
+                )
+            }
+        ) { innerPadding ->
+            tabStateHolder.SaveableStateProvider(currentPage) {
+                Column(
+                    modifier = Modifier
+                        .padding(innerPadding)
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = formAlpha.value }
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    MatchScoutingInfoBar(scoutingViewModel, currentPage, team, teamName, teamAvatar)
+                    when (currentPage) {
+                        "Auto" -> ScoutAutoScreen(scoutingViewModel)
+                        "Teleop" -> ScoutTeleopScreen(scoutingViewModel)
+                        "Endgame" -> ScoutEndgameScreen(navController, scoutingViewModel)
+                    }
                 }
             }
         }
@@ -300,9 +306,14 @@ private fun MatchScoutingInfoBar(
     FlowRow(
         modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = "Scouting $gameSection", style = MaterialTheme.typography.headlineLarge)
+        Text(
+            // The short title leaves room for the tags on phones
+            text = if (isCompactWidth()) gameSection else "Scouting $gameSection",
+            style = MaterialTheme.typography.headlineLarge
+        )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -311,7 +322,7 @@ private fun MatchScoutingInfoBar(
         }
     }
     Row(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp).fillMaxWidth().height(32.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).fillMaxWidth().height(32.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
