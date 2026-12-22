@@ -1,7 +1,11 @@
 package com.frcteam1939.scouting2026.android.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,16 +44,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -73,6 +84,7 @@ import com.frcteam1939.scouting2026.feature.forms.model.RebuiltStartingPosition
 import com.frcteam1939.scouting2026.feature.forms.model.Switch
 import com.frcteam1939.scouting2026.feature.forms.model.Textbox
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -83,6 +95,8 @@ private val matchTabs = listOf(
     MatchTab("Endgame", Icons.Default.EmojiEvents),
 )
 
+private const val TAB_ANIMATION_MILLIS = 220
+
 @Composable
 fun MatchScoutingScreen(navController: NavController, scoutingViewModel: ScoutingViewModel) {
     val currentPage by scoutingViewModel.currentPage.collectAsState()
@@ -92,20 +106,35 @@ fun MatchScoutingScreen(navController: NavController, scoutingViewModel: Scoutin
     // Keeps each tab's scroll position
     val tabStateHolder = rememberSaveableStateHolder()
 
+    // The bar follows selectedPage right away. The form fades out first and only then swaps,
+    // because building it would freeze the pill halfway.
+    var selectedPage by remember { mutableStateOf(currentPage) }
+    val formAlpha = remember { Animatable(1f) }
+
+    LaunchedEffect(selectedPage) {
+        if (selectedPage != scoutingViewModel.currentPage.value) {
+            formAlpha.animateTo(0f, tween(TAB_ANIMATION_MILLIS))
+            scoutingViewModel.changeCurrentPage(selectedPage)
+            // Let the new form draw once before fading it in
+            repeat(2) { withFrameNanos { } }
+        }
+        formAlpha.animateTo(1f, tween(TAB_ANIMATION_MILLIS))
+    }
+
     LaunchedEffect(team) {
         teamName = getTeamNameByNumber(team)
         teamAvatar = withContext(Dispatchers.IO) { getTeamAvatar(team) }
     }
 
-    BackHandler(enabled = currentPage != "Auto") {
-        scoutingViewModel.changeCurrentPage("Auto")
+    BackHandler(enabled = selectedPage != "Auto") {
+        selectedPage = "Auto"
     }
 
     Scaffold(
         bottomBar = {
             MatchScoutingBottomBar(
-                currentPage = currentPage,
-                onPageSelected = { scoutingViewModel.changeCurrentPage(it) }
+                selectedPage = selectedPage,
+                onPageSelected = { selectedPage = it }
             )
         }
     ) { innerPadding ->
@@ -114,6 +143,7 @@ fun MatchScoutingScreen(navController: NavController, scoutingViewModel: Scoutin
                 modifier = Modifier
                     .padding(innerPadding)
                     .fillMaxSize()
+                    .graphicsLayer { alpha = formAlpha.value }
                     .verticalScroll(rememberScrollState())
                     .padding(top = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -130,7 +160,16 @@ fun MatchScoutingScreen(navController: NavController, scoutingViewModel: Scoutin
 }
 
 @Composable
-private fun MatchScoutingBottomBar(currentPage: String, onPageSelected: (String) -> Unit) {
+private fun MatchScoutingBottomBar(selectedPage: String, onPageSelected: (String) -> Unit) {
+    // How selected each tab is, from 0 to 1. Only read during layout and drawing to stay smooth.
+    val selection = matchTabs.map { tab ->
+        animateFloatAsState(
+            targetValue = if (tab.page == selectedPage) 1f else 0f,
+            animationSpec = tween(TAB_ANIMATION_MILLIS, easing = FastOutSlowInEasing),
+            label = tab.page
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -139,7 +178,7 @@ private fun MatchScoutingBottomBar(currentPage: String, onPageSelected: (String)
             .padding(top = 8.dp, bottom = 16.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(
+        Layout(
             modifier = Modifier
                 .widthIn(max = 472.dp)
                 .fillMaxWidth()
@@ -156,46 +195,89 @@ private fun MatchScoutingBottomBar(currentPage: String, onPageSelected: (String)
                 .height(64.dp)
                 .padding(horizontal = 8.dp)
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            matchTabs.forEach { tab ->
-                val selected = currentPage == tab.page
-                val contentColor =
-                    if (selected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .selectable(
-                            selected = selected,
-                            role = Role.Tab,
-                            onClick = { onPageSelected(tab.page) }
-                        )
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .animateContentSize(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        // The label is only shown on the selected tab
-                        contentDescription = if (selected) null else tab.page,
-                        tint = contentColor
+            content = {
+                Box(Modifier.background(MaterialTheme.colorScheme.primary, CircleShape))
+                matchTabs.forEachIndexed { index, tab ->
+                    MatchScoutingTab(
+                        tab = tab,
+                        selected = tab.page == selectedPage,
+                        selection = { selection[index].value },
+                        onClick = { onPageSelected(tab.page) }
                     )
-                    if (selected) {
-                        Text(
-                            text = tab.page,
-                            color = contentColor,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1
-                        )
-                    }
+                }
+            }
+        ) { measurables, constraints ->
+            val tabs = measurables.drop(1).map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
+            val gap = (constraints.maxWidth - tabs.sumOf { it.width }) / (tabs.size + 1f)
+            val tabStarts = tabs.indices.map { index ->
+                gap * (index + 1) + tabs.take(index).sumOf { it.width }
+            }
+
+            // The pill sits between the tabs, weighted by how selected each one is
+            val weights = selection.map { it.value }
+            val totalWeight = weights.sum().coerceAtLeast(0.01f)
+            val pillStart = weights.indices.sumOf { (weights[it] * tabStarts[it]).toDouble() } / totalWeight
+            val pillWidth = weights.indices.sumOf { (weights[it] * tabs[it].width).toDouble() } / totalWeight
+            val pill = measurables.first().measure(
+                Constraints.fixed(pillWidth.roundToInt(), tabs.maxOf { it.height })
+            )
+
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                pill.place(pillStart.roundToInt(), (constraints.maxHeight - pill.height) / 2)
+                tabs.forEachIndexed { index, tab ->
+                    tab.place(tabStarts[index].roundToInt(), (constraints.maxHeight - tab.height) / 2)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MatchScoutingTab(
+    tab: MatchTab,
+    selected: Boolean,
+    selection: () -> Float,
+    onClick: () -> Unit
+) {
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(TAB_ANIMATION_MILLIS),
+        label = "tab color"
+    )
+
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .selectable(
+                selected = selected,
+                interactionSource = null,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .semantics { contentDescription = tab.page }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(imageVector = tab.icon, contentDescription = null, tint = contentColor)
+        Text(
+            text = tab.page,
+            color = contentColor,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .clearAndSetSemantics { }
+                .graphicsLayer { alpha = selection() }
+                // The label takes up more room as its tab gets selected
+                .layout { measurable, constraints ->
+                    val label = measurable.measure(constraints.copy(minWidth = 0))
+                    val spacing = 8.dp.roundToPx()
+                    val width = ((label.width + spacing) * selection()).roundToInt()
+                    layout(width, label.height) { label.place(spacing, 0) }
+                }
+        )
     }
 }
 
