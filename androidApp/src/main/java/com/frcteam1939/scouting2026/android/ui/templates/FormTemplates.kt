@@ -6,14 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,23 +22,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.frcteam1939.scouting2026.android.R
 import com.frcteam1939.scouting2026.android.ui.UserInputs
+import com.frcteam1939.scouting2026.android.ui.isCompactWidth
+import com.frcteam1939.scouting2026.feature.forms.model.ButtonBar
 import com.frcteam1939.scouting2026.feature.forms.model.Checkbox
 import com.frcteam1939.scouting2026.feature.forms.model.Counter
 import com.frcteam1939.scouting2026.feature.forms.model.Dropdown
 import com.frcteam1939.scouting2026.feature.forms.model.RadioButton
 import com.frcteam1939.scouting2026.feature.forms.model.RebuiltHubScoring
+import com.frcteam1939.scouting2026.feature.forms.model.RebuiltStartingPosition
 import com.frcteam1939.scouting2026.feature.forms.model.Switch
 import com.frcteam1939.scouting2026.feature.forms.model.Textbox
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
-import com.frcteam1939.scouting2026.android.R
-import com.frcteam1939.scouting2026.feature.forms.model.ButtonBar
-import com.frcteam1939.scouting2026.feature.forms.model.RebuiltStartingPosition
-import com.frcteam1939.scouting2026.android.ui.isCompactWidth
-import androidx.compose.material3.VerticalDivider
 
 @Composable
 fun TextboxFieldTemplate(scoutingViewModel: ScoutingViewModel, fieldContent: Textbox) {
@@ -361,115 +356,65 @@ fun RebuiltHubScoringFieldTemplate(
         period = newPeriod
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(all = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row {
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (!auto) {
-                    Text(text = "Period", style = MaterialTheme.typography.bodyLarge)
-                    UserInputs.CounterInput(
-                        value = period,
-                        minVal = 1,
-                        maxVal = 6,
-                        onValueChange = { changePeriod(it) }
-                    )
-                }
+    UserInputs.InputCard(fieldContent.label) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            if (!auto) {
+                HubCounter(label = "Period", value = period, maxVal = 6, onValueChange = { changePeriod(it) })
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = "Cycle", style = MaterialTheme.typography.bodyLarge)
-                UserInputs.CounterInput(
-                    value = cycle,
-                    minVal = 1,
-                    onValueChange = { changeCycle(it) }
-                )
-            }
+            HubCounter(label = "Cycle", value = cycle, onValueChange = { changeCycle(it) })
         }
-        Divider()
-        HubRatingInput(
-            label = "Accuracy",
-            icons = listOf(
-                R.drawable.accuracy_low_light,
-                R.drawable.accuracy_med_light,
-                R.drawable.accuracy_high_light,
-                R.drawable.accuracy_vehigh_light,
-            ),
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text(text = "Accuracy", style = MaterialTheme.typography.labelMedium)
+        UserInputs.SelectButtons(
             options = accuracyOptions,
             selectedOption = accuracy,
             onOptionSelected = {
                 accuracy = if (accuracy == it) null else it
                 saveCycleData()
-            }
-        )
-        Divider()
-        HubRatingInput(
-            label = "Speed",
+            },
             icons = listOf(
-                R.drawable.speed_slow_light,
-                R.drawable.speed_med_light,
-                R.drawable.speed_fast_light,
-                R.drawable.speed_vefast_light,
-            ),
+                R.drawable.accuracy_low_light,
+                R.drawable.accuracy_med_light,
+                R.drawable.accuracy_high_light,
+                R.drawable.accuracy_vehigh_light
+            )
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text(text = "Speed", style = MaterialTheme.typography.labelMedium)
+        UserInputs.SelectButtons(
             options = speedOptions,
             selectedOption = speed,
             onOptionSelected = {
                 speed = if (speed == it) null else it
                 saveCycleData()
-            }
+            },
+            icons = listOf(
+                R.drawable.speed_slow_light,
+                R.drawable.speed_med_light,
+                R.drawable.speed_fast_light,
+                R.drawable.speed_vefast_light
+            )
         )
     }
 }
 
 @Composable
-private fun HubRatingInput(
+private fun HubCounter(
     label: String,
-    icons: List<Int>,
-    options: List<String>,
-    selectedOption: Int?,
-    onOptionSelected: (Int) -> Unit
+    value: Int,
+    maxVal: Int = Int.MAX_VALUE,
+    onValueChange: (Int) -> Unit
 ) {
-    val compact = isCompactWidth()
-
-    Text(text = label, style = MaterialTheme.typography.bodyLarge)
-    if (!compact) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            icons.forEachIndexed { index, icon ->
-                Icon(
-                    painter = painterResource(id = icon),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(80.dp)
-                        .padding(horizontal = 4.dp)
-                )
-
-                if (index < icons.size - 1) {
-                    VerticalDivider(modifier = Modifier.height(72.dp))
-                }
-            }
-        }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelMedium)
+        UserInputs.CounterInput(value = value, minVal = 1, maxVal = maxVal, onValueChange = onValueChange)
     }
-    UserInputs.SingleSelectButtonBarInput(
-        label = "",
-        options = options,
-        selectedOption = selectedOption,
-        // Phones wrap the options, so each icon has to sit with its own button
-        icons = if (compact) icons else emptyList(),
-        onOptionSelected = onOptionSelected
-    )
 }
 
 @Composable
@@ -485,33 +430,25 @@ fun RebuiltStartingPositionTemplate(
     val selectedPosition = scoutingViewModel.getFieldJson().collectAsState().value[fieldContent.id].fieldContent
         .ifBlank { startingPositions[0] }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(all = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(fieldContent.label, style = MaterialTheme.typography.headlineSmall)
+    // Image defaults to blue
+    var imageResource = R.drawable.blue_starting_zones to "Blue Alliance Starting Positions"
+    if (scoutingViewModel.alliance == "Red") {
+        imageResource = R.drawable.red_starting_zones to "Red Alliance Starting Positions"
+    }
+
+    UserInputs.InputCard(fieldContent.label) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Max),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Image defaults to blue
-            var imageResource = R.drawable.blue_starting_zones to "Blue Alliance Starting Positions"
-            if (scoutingViewModel.alliance == "Red") {
-                imageResource = R.drawable.red_starting_zones to "Red Alliance Starting Positions"
-            }
-
             Image(
                 painter = painterResource(id = imageResource.first),
                 contentDescription = imageResource.second,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(horizontal = 8.dp)
             )
             UserInputs.RadioButtonInput(
                 radioOptions = startingPositions,
