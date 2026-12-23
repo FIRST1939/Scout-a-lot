@@ -65,6 +65,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+// True after a first denial
+private fun canAskAgain(): Boolean = activeActivity?.let {
+    ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
+} ?: false
+
 private fun hasCameraPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
@@ -109,14 +114,11 @@ fun RobotCameraScreen(team: String, onPhotoSaved: (String) -> Unit, onClose: () 
 @Composable
 private fun CameraPermissionRequest(onResult: (Boolean) -> Unit) {
     val context = LocalContext.current
-    var askedByButton by remember { mutableStateOf(false) }
+    var openSettingsIfBlocked by remember { mutableStateOf(false) }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        // Android stops showing the question after it's been denied twice
-        val activity = activeActivity
-        val isBlocked = !granted && activity != null &&
-            !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
-        if (isBlocked && askedByButton) {
+        // After two denials Android stops showing the permission question, so the button leads to settings
+        if (!granted && openSettingsIfBlocked && !canAskAgain()) {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
             )
@@ -138,7 +140,7 @@ private fun CameraPermissionRequest(onResult: (Boolean) -> Unit) {
         )
         Button(
             onClick = {
-                askedByButton = true
+                openSettingsIfBlocked = !canAskAgain()
                 permission.launch(Manifest.permission.CAMERA)
             },
             shape = MaterialTheme.shapes.medium
