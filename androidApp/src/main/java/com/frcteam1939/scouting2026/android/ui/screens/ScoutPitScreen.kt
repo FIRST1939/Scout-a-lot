@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,8 +61,11 @@ import com.frcteam1939.scouting2026.feature.forms.model.RobotPhoto
 import com.frcteam1939.scouting2026.feature.forms.model.Textbox
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun ScoutPitScreen(scoutingViewModel: ScoutingViewModel, navController: NavController) {
@@ -192,6 +196,7 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var cameraOpen by rememberSaveable { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
 
     fun leaveForm() {
         navController.popBackStack(AppRoutes.PitScouting.SCOUT_PITS, inclusive = false)
@@ -200,6 +205,17 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
     fun cancelForm() {
         coroutineScope.launch {
             if (scoutingViewModel.hasUnsavedPitData()) confirmDiscard = true else leaveForm()
+        }
+    }
+
+    // Fix the scroll position when a photo is added (move to bottom)
+    fun addPhoto(photo: String) {
+        scoutingViewModel.addRobotPhoto(photo)
+        coroutineScope.launch {
+            val newBottom = withTimeoutOrNull(1000) {
+                snapshotFlow { scrollState.maxValue }.drop(1).first()
+            }
+            if (newBottom != null) scrollState.scrollTo(newBottom)
         }
     }
 
@@ -229,7 +245,7 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
                     .consumeWindowInsets(innerPadding)
                     .imePadding()
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -256,7 +272,7 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
         if (cameraOpen) {
             RobotCameraScreen(
                 team = team,
-                onPhotoSaved = { scoutingViewModel.addRobotPhoto(it) },
+                onPhotoSaved = { addPhoto(it) },
                 onClose = { cameraOpen = false }
             )
         }
