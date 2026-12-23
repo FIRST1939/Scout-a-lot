@@ -48,6 +48,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -269,33 +271,32 @@ object UserInputs {
         onOptionSelected: (String) -> Unit,
         modifier: Modifier = Modifier
     ) {
-        val spacing = if (isCompactWidth()) 8.dp else 16.dp
+        val compact = isCompactWidth()
 
-        Column(modifier.selectableGroup()) {
+        Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
             radioOptions.forEach { text ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = if (isCompactWidth()) 48.dp else 56.dp)
-                        .selectable(
-                            selected = (text == selectedOption),
-                            onClick = { onOptionSelected(text) },
-                            role = Role.RadioButton,
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() }
-                        )
-                        .padding(horizontal = spacing, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                val selected = text == selectedOption
+                Surface(
+                    selected = selected,
+                    onClick = { onOptionSelected(text) },
+                    modifier = Modifier.fillMaxWidth().semantics { role = Role.RadioButton },
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surface,
+                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurface,
+                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    RadioButton(
-                        selected = (text == selectedOption),
-                        onClick = null
-                    )
-                    Text(
-                        text = text,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = spacing)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = if (compact) 48.dp else 56.dp)
+                            .padding(horizontal = if (compact) 10.dp else 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Text(text = text, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -529,19 +530,24 @@ object UserInputs {
             onValueChange(newValue.coerceIn(minVal, maxVal))
         }
 
+        val compact = isCompactWidth()
+        val height = if (compact) 48.dp else 60.dp
+
         Row(
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedIconButton(
+            FilledTonalIconButton(
                 onClick = {
                     val next = (clampedValue.toLong() - step.toLong())
                         .coerceAtLeast(minVal.toLong())
                         .toInt()
                     setValue(next)
                 },
+                modifier = Modifier.size(height),
                 enabled = clampedValue > minVal,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                colors = counterButtonColors()
             ) {
                 Icon(
                     contentDescription = "Decrease",
@@ -549,22 +555,26 @@ object UserInputs {
                 )
             }
 
-            Text(
-                text = "$clampedValue",
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = if (isCompactWidth()) 36.dp else 48.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(height)
+                    .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "$clampedValue", style = MaterialTheme.typography.headlineMedium, maxLines = 1)
+            }
 
-            OutlinedIconButton(
+            FilledTonalIconButton(
                 onClick = {
                     val next = (clampedValue.toLong() + step.toLong())
                         .coerceAtMost(maxVal.toLong())
                         .toInt()
                     setValue(next)
                 },
+                modifier = Modifier.size(height),
                 enabled = clampedValue < maxVal,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                colors = counterButtonColors()
             ) {
                 Icon(
                     contentDescription = "Increase",
@@ -573,6 +583,12 @@ object UserInputs {
             }
         }
     }
+
+    @Composable
+    private fun counterButtonColors() = IconButtonDefaults.filledTonalIconButtonColors(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    )
 
     @Composable
     fun SwitchTextBarInput(

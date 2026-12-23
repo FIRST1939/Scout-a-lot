@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -366,18 +365,26 @@ fun RebuiltHubScoringFieldTemplate(
         period = newPeriod
     }
 
-    UserInputs.InputCard(fieldContent.label) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
+    // Each part has its own label already
+    UserInputs.InputCard(label = "") {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!auto) {
-                HubCounter(label = "Period", value = period, maxVal = 6, onValueChange = { changePeriod(it) })
+                HubCounter(
+                    label = "Period",
+                    value = period,
+                    maxVal = 6,
+                    onValueChange = { changePeriod(it) },
+                    modifier = Modifier.weight(1f)
+                )
             }
-            HubCounter(label = "Cycle", value = cycle, onValueChange = { changeCycle(it) })
+            HubCounter(
+                label = "Cycle",
+                value = cycle,
+                onValueChange = { changeCycle(it) },
+                modifier = Modifier.weight(1f)
+            )
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text(text = "Accuracy", style = MaterialTheme.typography.labelMedium)
+        HubLabel("Accuracy")
         UserInputs.SelectButtons(
             options = accuracyOptions,
             selectedOption = accuracy,
@@ -392,8 +399,7 @@ fun RebuiltHubScoringFieldTemplate(
                 R.drawable.accuracy_vehigh_light
             )
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text(text = "Speed", style = MaterialTheme.typography.labelMedium)
+        HubLabel("Speed")
         UserInputs.SelectButtons(
             options = speedOptions,
             selectedOption = speed,
@@ -412,17 +418,20 @@ fun RebuiltHubScoringFieldTemplate(
 }
 
 @Composable
+private fun HubLabel(text: String) {
+    Text(text = text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
 private fun HubCounter(
     label: String,
     value: Int,
-    maxVal: Int = Int.MAX_VALUE,
-    onValueChange: (Int) -> Unit
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    maxVal: Int = Int.MAX_VALUE
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(text = label, style = MaterialTheme.typography.labelMedium)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HubLabel(label)
         UserInputs.CounterInput(value = value, minVal = 1, maxVal = maxVal, onValueChange = onValueChange)
     }
 }
@@ -451,6 +460,7 @@ fun RebuiltStartingPositionTemplate(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
