@@ -1,10 +1,8 @@
 package com.frcteam1939.scouting2026.android.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,17 +11,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,14 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.ui.CompactTypography
 import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
+import com.frcteam1939.scouting2026.android.ui.TeamIdentity
 import com.frcteam1939.scouting2026.android.ui.isCompactWidth
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
@@ -58,6 +55,7 @@ import com.frcteam1939.scouting2026.feature.events.getTeamNameByNumber
 import com.frcteam1939.scouting2026.feature.forms.model.Checkbox
 import com.frcteam1939.scouting2026.feature.forms.model.RobotPhoto
 import com.frcteam1939.scouting2026.feature.forms.model.Textbox
+import com.frcteam1939.scouting2026.feature.scouting.PitTeam
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
@@ -67,122 +65,74 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
-fun ScoutPitScreen(scoutingViewModel: ScoutingViewModel, navController: NavController) {
-    var teamList by remember { mutableStateOf<List<String>>(emptyList()) }
-    val deviceRobotAssignment = scoutingViewModel.settings.collectAsState().value?.deviceRobotAssignment
-    val robotAssignmentColor = when (deviceRobotAssignment?.take(3)) {
-        "Red" -> Color.Red
-        "Blu" -> Color.Blue
-        else -> MaterialTheme.colorScheme.error
-    }
+fun ScoutPitScreen(
+    scoutingViewModel: ScoutingViewModel,
+    navController: NavController,
+    onOpenSettings: () -> Unit
+) {
+    val pitTeams by scoutingViewModel.pitTeams.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
+    val teams = pitTeams ?: return
 
-    LaunchedEffect(true) {
-        teamList = scoutingViewModel.getPitTeamList()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.Top,
-        horizontalAlignment = Alignment.CenterHorizontally
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val coroutineScope = rememberCoroutineScope()
+        if (teams.isEmpty()) {
+            item {
+                TagsAndWarnings.WarningCard(
+                    title = "No teams to scout",
+                    text = "Choose an event in Settings",
+                    onClick = onOpenSettings
+                )
+            }
+        }
+        items(teams, key = { it.number }) { team ->
+            PitTeamRow(
+                team = team,
+                onClick = dropUnlessResumed {
+                    scoutingViewModel.resetFormJsons()
+                    scoutingViewModel.changeSelectedTeam(team.number)
+                    scoutingViewModel.changeCurrentPage(newCurrentPage = "Pit")
+                    coroutineScope.launch {
+                        scoutingViewModel.loadPreviousPitData()
+                    }
+                    scoutingViewModel.loadRobotPhotos()
+                    navController.navigate(AppRoutes.PitScouting.SCOUT_PITS_FORM)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun PitTeamRow(team: PitTeam, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(bottom = 16.dp),
-            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Pit scouting assignments for ",
-                style = MaterialTheme.typography.headlineMedium
+            TeamIdentity(
+                number = team.number,
+                name = team.name,
+                modifier = Modifier.weight(1f),
+                avatarSize = if (isCompactWidth()) 44.dp else 52.dp,
+                numberStyle = MaterialTheme.typography.titleLarge
             )
-            Text(
-                text = deviceRobotAssignment ?: "Error",
-                style = MaterialTheme.typography.headlineMedium,
-                color = robotAssignmentColor
+            TagsAndWarnings.PitStatusTag(team.status)
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-        Divider(thickness = 1.dp)
-        if (teamList.isEmpty()) {
-            TagsAndWarnings.WarningBox("Could not generate pit scouting assignments. Have you created and selected an event?")
-        }
-        teamList.forEach { team ->
-            var pitDataStatus by remember { mutableStateOf("Fetching...") }
-            coroutineScope.launch { pitDataStatus = scoutingViewModel.getPitDataStatus(team) }
-
-            var teamName by remember { mutableStateOf("") }
-            coroutineScope.launch { teamName = getTeamNameByNumber(team) }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(all = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        bitmap = getTeamAvatar(team),
-                        contentDescription = "Team Avatar",
-                        modifier = Modifier.size(48.dp).padding(end = 8.dp)
-                    )
-                    Text(
-                        text = "$team - $teamName",
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // pit form status indicator
-                    val pitDataStatusColor = when (pitDataStatus) {
-                        "Fetching..." -> Color(0xFFFFC107)
-                        "Not Started" -> Color(0xFFD50000)
-                        "Incomplete" -> Color(0xFFFFC107)
-                        "Complete" -> Color(0xFF078502)
-                        else -> Color(0xFFD50000)
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = pitDataStatusColor,
-                                shape = MaterialTheme.shapes.extraLarge
-                            )
-                            .padding(ButtonDefaults.ContentPadding)
-                    ) {
-                        Text(
-                            text = pitDataStatus,
-                            color = Color.White
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = dropUnlessResumed {
-                            scoutingViewModel.resetFormJsons()
-                            scoutingViewModel.changeSelectedTeam(team)
-                            scoutingViewModel.changeCurrentPage(newCurrentPage = "Pit")
-                            coroutineScope.launch {
-                                scoutingViewModel.loadPreviousPitData()
-                            }
-                            scoutingViewModel.loadRobotPhotos()
-                            navController.navigate(AppRoutes.PitScouting.SCOUT_PITS_FORM)
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowForward,
-                            contentDescription = ""
-                        )
-                    }
-                }
-            }
-            Divider(thickness = 1.dp)
         }
     }
 }

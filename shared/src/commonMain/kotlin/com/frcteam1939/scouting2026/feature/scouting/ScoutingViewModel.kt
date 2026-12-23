@@ -14,7 +14,6 @@ import com.frcteam1939.scouting2026.feature.events.EventsRepository
 import com.frcteam1939.scouting2026.feature.scouting.ScoutedDataRepository
 import com.frcteam1939.scouting2026.feature.settings.SettingsRepository
 import com.frcteam1939.scouting2026.core.network.dto.TBAMatch
-import com.frcteam1939.scouting2026.showAlert
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -196,17 +195,6 @@ class ScoutingViewModel(
     val robotNumber: Int?
         get() = deviceRobotAssignment?.takeLast(1)?.toIntOrNull()
 
-    suspend fun getPitTeamList(): List<String> {
-        val deviceName = settings.value?.deviceRobotAssignment
-        val eventName = settings.value?.currentEvent
-        if (eventName == null || eventName == "") {
-            showAlert("Error getting event teams:", "Current event not found. Make sure you select an event!")
-            return emptyList()
-        }
-        val teamList = eventsRepository.getEventByName(eventName).first()?.eventTeamList ?: emptyList()
-        return assignPitTeams(teamList, deviceName ?: "")
-    }
-
     suspend fun getCurrentForm(currentEvent: String, formType: String): String {
         val event = eventsRepository.getEventByName(currentEvent).first() ?: return "None Selected"
         return when (formType) {
@@ -214,19 +202,6 @@ class ScoutingViewModel(
             "match" -> event.matchForm
             else -> "ERROR: Invalid form type"
         }
-    }
-
-    suspend fun getPitDataStatus(team: String): String {
-        val rawPitData = scoutedDataRepository.getPitData(team, "OKC Pit Form 2026", currentEvent).first()?.scoutedData
-            ?: return "Not Started"
-
-        val pitData = Json.decodeFromString<List<Field>>(rawPitData)
-
-        val isIncomplete = pitData.any { field ->
-            field.fieldContent.isBlank() || field.fieldContent == "[]" || field.fieldContent == "null"
-        }
-
-        return if (isIncomplete) "Incomplete" else "Complete"
     }
 
     suspend fun getCurrentTeam(): String {

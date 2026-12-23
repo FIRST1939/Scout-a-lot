@@ -68,6 +68,7 @@ fun ScoutingTabs(
     settingsViewModel: SettingsViewModel
 ) {
     val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
+    val openSettings = { selectedTab.intValue = ScoutingPage.SETTINGS.ordinal }
 
     BackToFirstTab(selectedTab)
 
@@ -91,7 +92,7 @@ fun ScoutingTabs(
                     }
                     ScoutingTabPage(ScoutingPage.PITS, selectedTab) {
                         LargeTitlePage("Scout Pits", scoutingViewModel, openDrawer) {
-                            ScoutPitScreen(scoutingViewModel, navController)
+                            ScoutPitScreen(scoutingViewModel, navController, onOpenSettings = openSettings)
                         }
                     }
                     ScoutingTabPage(ScoutingPage.SETTINGS, selectedTab) {
