@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.ui.UserInputs
-import com.frcteam1939.scouting2026.android.ui.WarningBox
+import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.utils.getTeamAvatar
 import com.frcteam1939.scouting2026.android.utils.getTeamImage
@@ -94,7 +94,7 @@ fun TeamStatsMainScreen(dataViewModel: DataViewModel, navController: NavControll
         )
 
         if (teamList.isEmpty()) {
-            WarningBox(warningText = "No teams detected... have you loaded an event?")
+            TagsAndWarnings.WarningBox(warningText = "No teams detected... have you loaded an event?")
         }
         Column(
             modifier = Modifier

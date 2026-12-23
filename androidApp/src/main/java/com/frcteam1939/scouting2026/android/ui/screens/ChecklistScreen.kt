@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.ui.UserInputs
-import com.frcteam1939.scouting2026.android.ui.WarningBox
+import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
 import com.frcteam1939.scouting2026.feature.reports.ChecklistViewModel
 import kotlinx.coroutines.launch
 
@@ -36,7 +36,7 @@ fun ChecklistScreen(navController: NavController, checklistViewModel: ChecklistV
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (checklistViewModel.getCurrentEvent() == "") {
-            WarningBox("Could not find event. Have you created and selected an event?")
+            TagsAndWarnings.WarningBox("Could not find event. Have you created and selected an event?")
             return@Column
         } else {
             Row(

@@ -45,7 +45,6 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.ui.CompactTypography
 import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
-import com.frcteam1939.scouting2026.android.ui.WarningBox
 import com.frcteam1939.scouting2026.android.ui.isCompactWidth
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
@@ -106,7 +105,7 @@ fun ScoutPitScreen(scoutingViewModel: ScoutingViewModel, navController: NavContr
         }
         Divider(thickness = 1.dp)
         if (teamList.isEmpty()) {
-            WarningBox("Could not generate pit scouting assignments. Have you created and selected an event?")
+            TagsAndWarnings.WarningBox("Could not generate pit scouting assignments. Have you created and selected an event?")
         }
         teamList.forEach { team ->
             var pitDataStatus by remember { mutableStateOf("Fetching...") }
