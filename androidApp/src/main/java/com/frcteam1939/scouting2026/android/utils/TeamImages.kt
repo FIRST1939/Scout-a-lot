@@ -16,22 +16,11 @@ import java.io.IOException
 private const val ROBOT_PHOTO_SIZE = 1080
 private const val ROBOT_PHOTO_QUALITY = 85
 
-// Uses the primary photo taken at this event, then falls back to the photos built into the app
+// Uses the primary photo taken at this event
 fun getTeamImage(team: String, eventName: String): Drawable? {
     val robotPhoto = getRobotPhotos(eventName, team).firstOrNull()
-    if (robotPhoto != null) return Drawable.createFromPath(robotPhoto)
-
-    val imageName = "frc${team}robot.jpg"
-    return try {
-        val inputStream = applicationContext.assets.open(imageName)
-        val drawable = Drawable.createFromStream(inputStream, null)
-        inputStream.close()
-        drawable
-    } catch (e: IOException) {
-        val resId = R.drawable.missing_image
-        val drawable = ContextCompat.getDrawable(applicationContext, resId)
-        drawable
-    }
+        ?: return ContextCompat.getDrawable(applicationContext, R.drawable.missing_image)
+    return Drawable.createFromPath(robotPhoto)
 }
 
 // The camera's full size photo, before it's cropped

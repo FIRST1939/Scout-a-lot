@@ -35,10 +35,6 @@ object DemoEvent {
     private const val FIRST_MATCH_TIME = 1_771_600_000
     private const val MATCH_INTERVAL_SECONDS = 420
 
-    /**
-     * Team numbers that ship with a robot photo in the androidApp assets, so the team
-     * confirmation screen shows real images instead of the missing-image placeholder.
-     */
     val TEAM_NUMBERS: List<String> = listOf(
         "1108", "1208", "1710", "1723", "1730", "1764", "1785", "1802", "1806", "1825",
         "1827", "1939", "1982", "1987", "1997", "2001", "2040", "2333", "2410", "2560",
