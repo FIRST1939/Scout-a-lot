@@ -1,5 +1,6 @@
 package com.frcteam1939.scouting2026.android.ui.templates
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,14 +15,18 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.frcteam1939.scouting2026.android.R
@@ -34,9 +39,12 @@ import com.frcteam1939.scouting2026.feature.forms.model.Dropdown
 import com.frcteam1939.scouting2026.feature.forms.model.RadioButton
 import com.frcteam1939.scouting2026.feature.forms.model.RebuiltHubScoring
 import com.frcteam1939.scouting2026.feature.forms.model.RebuiltStartingPosition
+import com.frcteam1939.scouting2026.feature.forms.model.RobotPhoto
 import com.frcteam1939.scouting2026.feature.forms.model.Switch
 import com.frcteam1939.scouting2026.feature.forms.model.Textbox
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun TextboxFieldTemplate(scoutingViewModel: ScoutingViewModel, fieldContent: Textbox) {
@@ -460,4 +468,43 @@ fun RebuiltStartingPositionTemplate(
             )
         }
     }
+}
+
+// Photos are files, so unlike the other fields they aren't kept in the form's JSON
+@Composable
+fun RobotPhotoFieldTemplate(
+    scoutingViewModel: ScoutingViewModel,
+    fieldContent: RobotPhoto,
+    onTakePhoto: () -> Unit
+) {
+    val photoPaths by scoutingViewModel.robotPhotos.collectAsState()
+    var photos by remember { mutableStateOf<List<Pair<String, ImageBitmap>>>(emptyList()) }
+    var shownPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(photoPaths) {
+        // A photo that was just taken is shown first
+        if (photos.isNotEmpty()) {
+            (photoPaths - photos.map { it.first }.toSet()).lastOrNull()?.let { shownPhoto = it }
+        }
+        photos = withContext(Dispatchers.IO) {
+            photoPaths.mapNotNull { path ->
+                BitmapFactory.decodeFile(path)?.let { path to it.asImageBitmap() }
+            }
+        }
+    }
+
+    UserInputs.PhotoInput(
+        photos = photos.map { it.second },
+        shownIndex = photos.indexOfFirst { it.first == shownPhoto }.coerceAtLeast(0),
+        onShowPhoto = { shownPhoto = photos[it].first },
+        onTakePhoto = onTakePhoto,
+        onRemovePhoto = { scoutingViewModel.removeRobotPhoto(photos[it].first) },
+        onMakePrimary = { scoutingViewModel.makeRobotPhotoPrimary(photos[it].first) },
+        label = fieldContent.label,
+        reminders = listOf(
+            "Ask the team before taking photos",
+            "Keep the team number visible",
+            "Take multiple angles if needed, then make the clearest one primary"
+        )
+    )
 }

@@ -1,7 +1,11 @@
 package com.frcteam1939.scouting2026.android.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -26,12 +32,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -82,6 +92,133 @@ object UserInputs {
                     )
                 }
                 content()
+            }
+        }
+    }
+
+    // The first photo is the primary one
+    @Composable
+    fun PhotoInput(
+        photos: List<ImageBitmap>,
+        shownIndex: Int,
+        onShowPhoto: (Int) -> Unit,
+        onTakePhoto: () -> Unit,
+        onRemovePhoto: (Int) -> Unit,
+        onMakePrimary: (Int) -> Unit,
+        label: String = "",
+        reminders: List<String> = emptyList()
+    ) {
+        InputCard(label) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                reminders.forEach { Text("• $it", style = MaterialTheme.typography.bodyLarge) }
+            }
+            photos.getOrNull(shownIndex)?.let { photo ->
+                Image(
+                    bitmap = photo,
+                    contentDescription = "Photo ${shownIndex + 1} of ${photos.size}",
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .widthIn(max = 400.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(MaterialTheme.shapes.medium)
+                )
+            }
+            if (photos.size > 1) {
+                Row(
+                    modifier = Modifier.align(Alignment.CenterHorizontally).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(itemSpacing)
+                ) {
+                    photos.forEachIndexed { index, photo ->
+                        PhotoThumbnail(
+                            photo = photo,
+                            description = if (index == 0) "Show primary photo" else "Show photo ${index + 1}",
+                            isShown = index == shownIndex,
+                            isPrimary = index == 0,
+                            onClick = { onShowPhoto(index) }
+                        )
+                    }
+                }
+            }
+            if (photos.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(itemSpacing)
+                ) {
+                    OutlinedButton(
+                        onClick = { onRemovePhoto(shownIndex) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        Text("Remove", style = MaterialTheme.typography.labelMedium)
+                    }
+                    if (photos.size > 1) {
+                        OutlinedButton(
+                            onClick = { onMakePrimary(shownIndex) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            enabled = shownIndex != 0,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Text(
+                                text = if (shownIndex == 0) "Primary photo" else "Make primary",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
+            }
+            Button(
+                onClick = onTakePhoto,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PhotoCamera,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Text(
+                    text = if (photos.isEmpty()) "Take photo" else "Take another",
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun PhotoThumbnail(
+        photo: ImageBitmap,
+        description: String,
+        isShown: Boolean,
+        isPrimary: Boolean,
+        onClick: () -> Unit
+    ) {
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClick = onClick)
+        ) {
+            Image(bitmap = photo, contentDescription = description, modifier = Modifier.fillMaxSize())
+            if (isShown) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
+                )
+            }
+            if (isPrimary) {
+                Icon(
+                    imageVector = Icons.Default.Star,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(all = 6.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        .padding(all = 2.dp)
+                        .size(16.dp),
+                    tint = MaterialTheme.colorScheme.onPrimary
+                )
             }
         }
     }

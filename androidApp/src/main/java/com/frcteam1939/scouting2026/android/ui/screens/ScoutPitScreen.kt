@@ -44,18 +44,19 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.ui.CompactTypography
 import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
-import com.frcteam1939.scouting2026.android.ui.UserInputs
 import com.frcteam1939.scouting2026.android.ui.WarningBox
 import com.frcteam1939.scouting2026.android.ui.isCompactWidth
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.templates.CheckboxFieldTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.DiscardAnswersDialog
 import com.frcteam1939.scouting2026.android.ui.templates.FormPageHeader
+import com.frcteam1939.scouting2026.android.ui.templates.RobotPhotoFieldTemplate
 import com.frcteam1939.scouting2026.android.ui.templates.SubmitFormButton
 import com.frcteam1939.scouting2026.android.ui.templates.TextboxFieldTemplate
 import com.frcteam1939.scouting2026.android.utils.getTeamAvatar
 import com.frcteam1939.scouting2026.feature.events.getTeamNameByNumber
 import com.frcteam1939.scouting2026.feature.forms.model.Checkbox
+import com.frcteam1939.scouting2026.feature.forms.model.RobotPhoto
 import com.frcteam1939.scouting2026.feature.forms.model.Textbox
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
 import kotlinx.coroutines.Dispatchers
@@ -167,6 +168,7 @@ fun ScoutPitScreen(scoutingViewModel: ScoutingViewModel, navController: NavContr
                             coroutineScope.launch {
                                 scoutingViewModel.loadPreviousPitData()
                             }
+                            scoutingViewModel.loadRobotPhotos()
                             navController.navigate(AppRoutes.PitScouting.SCOUT_PITS_FORM)
                         },
                     ) {
@@ -188,6 +190,7 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
     var teamName by remember { mutableStateOf("") }
     var teamAvatar by remember { mutableStateOf<ImageBitmap?>(null) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    var cameraOpen by rememberSaveable { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     fun leaveForm() {
@@ -245,14 +248,30 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
                         Text("Cancel", style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                PitFormFields(scoutingViewModel, team, navController)
+                PitFormFields(scoutingViewModel, team, navController, onTakePhoto = { cameraOpen = true })
             }
+        }
+
+        // Drawn over the form so that the form keeps its place
+        if (cameraOpen) {
+            RobotCameraScreen(
+                team = team,
+                onPhotoSaved = { scoutingViewModel.addRobotPhoto(it) },
+                onClose = { cameraOpen = false }
+            )
         }
     }
 }
 
 @Composable
-private fun PitFormFields(scoutingViewModel: ScoutingViewModel, team: String, navController: NavController) {
+private fun PitFormFields(
+    scoutingViewModel: ScoutingViewModel,
+    team: String,
+    navController: NavController,
+    onTakePhoto: () -> Unit
+) {
+    val robotPhotos by scoutingViewModel.robotPhotos.collectAsState()
+
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -324,17 +343,19 @@ private fun PitFormFields(scoutingViewModel: ScoutingViewModel, team: String, na
                 singleLine = false
             )
         )
-        UserInputs.InputCard("Robot photo") {
-            Text(
-                text = "Ask the team if you can take a picture of their robot with this device. " +
-                    "Make sure the team number is visible in the photo.",
-                style = MaterialTheme.typography.bodyLarge
-            )
-        }
+        RobotPhotoFieldTemplate(
+            scoutingViewModel = scoutingViewModel,
+            fieldContent = RobotPhoto(id = 8, label = "Robot photos"),
+            onTakePhoto = onTakePhoto
+        )
         SubmitFormButton(
             text = "Submit Pit Data",
             confirmTitle = "Submit pit data?",
-            confirmText = "This saves your answers for team $team.",
+            confirmText = if (robotPhotos.isEmpty()) {
+                "This saves your answers for team $team without a robot photo."
+            } else {
+                "This saves your answers and robot photos for team $team."
+            },
             onSubmit = {
                 scoutingViewModel.savePitData(team)
                 navController.popBackStack(AppRoutes.PitScouting.SCOUT_PITS, inclusive = false)

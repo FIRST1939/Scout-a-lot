@@ -83,5 +83,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation("com.google.accompanist:accompanist-drawablepainter:0.37.3")
     implementation(libs.androidx.foundation)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.view)
     debugImplementation(libs.compose.ui.tooling)
 }
