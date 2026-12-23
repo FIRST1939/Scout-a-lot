@@ -107,7 +107,7 @@ fun MatchScoutingScreen(navController: NavController, scoutingViewModel: Scoutin
     }
 
     fun exitMatch() {
-        navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
+        navController.popBackStack(AppRoutes.ScoutingTabs.TABS, inclusive = false)
     }
 
     BackHandler {
@@ -352,7 +352,7 @@ private fun ScoutEndgameScreen(
             confirmText = "This saves your answers for team $team in match $matchNumber.",
             onSubmit = {
                 scoutingViewModel.saveMatchData()
-                navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
+                navController.popBackStack(AppRoutes.ScoutingTabs.TABS, inclusive = false)
             }
         )
         OutlinedButton(

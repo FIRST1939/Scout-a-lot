@@ -198,7 +198,7 @@ fun ScoutPitForm(scoutingViewModel: ScoutingViewModel, navController: NavControl
     val scrollState = rememberScrollState()
 
     fun leaveForm() {
-        navController.popBackStack(AppRoutes.PitScouting.SCOUT_PITS, inclusive = false)
+        navController.popBackStack(AppRoutes.ScoutingTabs.TABS, inclusive = false)
     }
 
     fun cancelForm() {
@@ -373,7 +373,7 @@ private fun PitFormFields(
             },
             onSubmit = {
                 scoutingViewModel.savePitData(team)
-                navController.popBackStack(AppRoutes.PitScouting.SCOUT_PITS, inclusive = false)
+                navController.popBackStack(AppRoutes.ScoutingTabs.TABS, inclusive = false)
             }
         )
     }

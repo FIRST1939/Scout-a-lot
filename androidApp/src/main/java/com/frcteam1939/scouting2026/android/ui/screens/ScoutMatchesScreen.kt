@@ -222,7 +222,7 @@ fun TeamConfirmationScreen(navController: NavController, scoutingViewModel: Scou
                 UserInputs.TextButtonInput(
                     onClick = {
                         noShowPopup = false
-                        navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
+                        navController.popBackStack(AppRoutes.ScoutingTabs.TABS, inclusive = false)
                     },
                     text = "Robot no-show",
                     containerColor = MaterialTheme.colorScheme.background,
@@ -235,7 +235,7 @@ fun TeamConfirmationScreen(navController: NavController, scoutingViewModel: Scou
                 UserInputs.TextButtonInput(
                     onClick = {
                         noShowPopup = false
-                        navController.popBackStack(AppRoutes.MatchScouting.SCOUT_MATCHES, inclusive = false)
+                        navController.popBackStack(AppRoutes.ScoutingTabs.TABS, inclusive = false)
                     },
                     text = "Team not in match",
                     containerColor = MaterialTheme.colorScheme.background,
