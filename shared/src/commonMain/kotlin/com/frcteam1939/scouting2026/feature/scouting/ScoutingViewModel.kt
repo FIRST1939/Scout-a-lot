@@ -137,7 +137,8 @@ class ScoutingViewModel(
     }
 
     val settings: StateFlow<AppSettings?> = settingsRepository.settings
-    val currentEvent = settings.value?.currentEvent ?: ""
+    val currentEvent: String
+        get() = settings.value?.currentEvent ?: ""
     val deviceRobotAssignment: String?
         get() = settings.value?.deviceRobotAssignment
     val alliance: String?
