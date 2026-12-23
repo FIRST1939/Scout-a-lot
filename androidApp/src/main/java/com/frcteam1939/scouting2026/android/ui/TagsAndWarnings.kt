@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import com.frcteam1939.scouting2026.feature.scouting.PitDataStatus
 
 @Composable
 fun Tag(
@@ -88,6 +89,35 @@ object TagsAndWarnings {
             text = "$matchTypeText $matchNumber",
             color = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    @Composable
+    fun PitStatusTag(status: PitDataStatus) {
+        val (text, color, contentColor) = when (status) {
+            PitDataStatus.NOT_STARTED -> Triple(
+                "Not started",
+                MaterialTheme.colorScheme.surfaceVariant,
+                MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            PitDataStatus.INCOMPLETE -> Triple(
+                "Incomplete",
+                MaterialTheme.scoutColors.warningContainer,
+                MaterialTheme.scoutColors.onWarningContainer
+            )
+            PitDataStatus.COMPLETE -> Triple(
+                "Complete",
+                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+
+        Tag(
+            text = text,
+            shape = MaterialTheme.shapes.small,
+            color = color,
+            contentColor = contentColor,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 

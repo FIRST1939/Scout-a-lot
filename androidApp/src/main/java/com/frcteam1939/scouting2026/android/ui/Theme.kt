@@ -29,6 +29,8 @@ data class ScoutColors(
     val onAllianceBlue: Color,
     val blueText: Color,
     val redText: Color,
+    val hero: Color,
+    val onHero: Color,
 )
 
 private val LightScoutColors = ScoutColors(
@@ -39,7 +41,9 @@ private val LightScoutColors = ScoutColors(
     allianceBlue = Color(214, 227, 255),
     onAllianceBlue = Color(14, 47, 102),
     blueText = Color(31, 91, 174),
-    redText = Color(177, 38, 28)
+    redText = Color(177, 38, 28),
+    hero = Color(15, 109, 12),
+    onHero = Color(255, 255, 255)
 )
 
 private val DarkScoutColors = ScoutColors(
@@ -50,7 +54,9 @@ private val DarkScoutColors = ScoutColors(
     allianceBlue = Color(14, 47, 102),
     onAllianceBlue = Color(214, 227, 255),
     blueText = Color(168, 199, 250),
-    redText = Color(253, 178, 167)
+    redText = Color(253, 178, 167),
+    hero = Color(26, 80, 24),
+    onHero = Color(228, 233, 223)
 )
 
 private val LocalScoutColors = staticCompositionLocalOf { LightScoutColors }
@@ -85,7 +91,7 @@ private val ScoutTypography = Typography(
     titleMedium = Tag, titleSmall = Tag, labelMedium = Tag, labelSmall = Tag,
 )
 
-// Text for forms on small devices
+// Text for small devices
 val CompactTypography = Typography(
     displayMedium = style(36, FontWeight.Normal),
     displaySmall = style(32, FontWeight.Bold),
@@ -97,6 +103,14 @@ val CompactTypography = Typography(
     titleMedium = style(14, FontWeight.Medium), titleSmall = style(14, FontWeight.Medium),
     labelMedium = style(14, FontWeight.Medium), labelSmall = style(14, FontWeight.Medium),
 )
+
+@Composable
+fun AdaptiveTypography(content: @Composable () -> Unit) {
+    MaterialTheme(
+        typography = if (isCompactWidth()) CompactTypography else MaterialTheme.typography,
+        content = content
+    )
+}
 
 @Composable
 fun MyApplicationTheme(
