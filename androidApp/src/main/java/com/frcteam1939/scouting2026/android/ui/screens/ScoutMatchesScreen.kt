@@ -39,18 +39,26 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
@@ -59,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,17 +97,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.R
+import com.frcteam1939.scouting2026.android.ui.AdaptiveTypography
 import com.frcteam1939.scouting2026.android.ui.TagsAndWarnings
 import com.frcteam1939.scouting2026.android.ui.TeamIdentity
-import com.frcteam1939.scouting2026.android.ui.UserInputs
 import com.frcteam1939.scouting2026.android.ui.isCompactWidth
 import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.navigation.navigateToTopLevel
 import com.frcteam1939.scouting2026.android.ui.scoutColors
-import com.frcteam1939.scouting2026.android.utils.getTeamAvatar
 import com.frcteam1939.scouting2026.android.utils.getTeamImage
-import com.frcteam1939.scouting2026.feature.events.getTeamNameByNumber
 import com.frcteam1939.scouting2026.feature.scouting.MatchProgress
+import com.frcteam1939.scouting2026.feature.scouting.MatchTeam
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
 import com.frcteam1939.scouting2026.feature.scouting.UpcomingMatch
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
@@ -521,113 +529,191 @@ private fun StepperButton(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun TeamConfirmationScreen(navController: NavController, scoutingViewModel: ScoutingViewModel) {
-    val matchNumber by scoutingViewModel.matchNumber.collectAsState()
-    var team by remember { mutableStateOf("") }
-    var teamName by remember { mutableStateOf("") }
+    val matchTeam by scoutingViewModel.matchTeam.collectAsState()
+    var noShowPopup by rememberSaveable { mutableStateOf(false) }
 
-    var teamImage by remember { mutableStateOf<Drawable?>(null) }
+    AdaptiveTypography {
+        if (noShowPopup) {
+            NoShowDialog(
+                onDismiss = { noShowPopup = false },
+                onAnswer = {
+                    noShowPopup = false
+                    navController.popBackStack(AppRoutes.ScoutingTabs.TABS, inclusive = false)
+                }
+            )
+        }
 
-    LaunchedEffect(matchNumber) {
-        team = scoutingViewModel.getCurrentTeam()
-        teamName = getTeamNameByNumber(team)
-        teamImage = withContext(Dispatchers.IO) { getTeamImage(team, scoutingViewModel.currentEvent) }
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "Team Confirmation",
+                            style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = dropUnlessResumed { navController.popBackStack() }) {
+                            Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    actions = {
+                        Row(Modifier.padding(end = 12.dp)) {
+                            TagsAndWarnings.RobotAssignmentTag(scoutingViewModel.deviceRobotAssignment)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
+                )
+            }
+        ) { innerPadding ->
+            matchTeam?.let { team ->
+                Column(
+                    modifier = Modifier
+                        .padding(innerPadding)
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    RobotCard(
+                        team = team,
+                        eventName = scoutingViewModel.currentEvent,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    LocateRobotCard(
+                        onYes = dropUnlessResumed {
+                            scoutingViewModel.changeSelectedTeam(team.number)
+                            scoutingViewModel.changeCurrentPage(newCurrentPage = "Auto")
+                            navController.navigate(AppRoutes.MatchScouting.SCOUT_MATCH_FORM)
+                        },
+                        onNo = { noShowPopup = true }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RobotCard(team: MatchTeam, eventName: String, modifier: Modifier = Modifier) {
+    var robotImage by remember { mutableStateOf<Drawable?>(null) }
+
+    LaunchedEffect(team.number, eventName) {
+        robotImage = withContext(Dispatchers.IO) { getTeamImage(team.number, eventName) }
     }
 
-    var noShowPopup by remember { mutableStateOf(false) }
-
-    if (noShowPopup) {
-        AlertDialog(
-            onDismissRequest = { noShowPopup = false },
-            title = {
-                Text(
-                    "Why did the robot not show up?",
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            },
-            containerColor = MaterialTheme.colorScheme.primary,
-
-            // Robot no-showed
-            confirmButton = {
-                UserInputs.TextButtonInput(
-                    onClick = {
-                        noShowPopup = false
-                        navController.popBackStack(AppRoutes.ScoutingTabs.TABS, inclusive = false)
-                    },
-                    text = "Robot no-show",
-                    containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.onBackground
-                )
-            },
-
-            // Robot not part of this match
-            dismissButton = {
-                UserInputs.TextButtonInput(
-                    onClick = {
-                        noShowPopup = false
-                        navController.popBackStack(AppRoutes.ScoutingTabs.TABS, inclusive = false)
-                    },
-                    text = "Team not in match",
-                    containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.onBackground
-                )
-            },
-        )
-    }
-
-    Column(
-        modifier = Modifier.background(MaterialTheme.colorScheme.background).fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Image(
-            painter = rememberDrawablePainter(teamImage),
-            contentDescription = "robot image",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .padding(start = 50.dp, end = 50.dp, bottom = 25.dp, top = 50.dp)
-                .weight(1f, fill = false)
-                .aspectRatio(1f)
-                .clip(MaterialTheme.shapes.large)
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Image(
-                bitmap = getTeamAvatar(team),
-                contentDescription = "Team Avatar",
-                modifier = Modifier.size(64.dp)
-            )
-            Text(
-                text = "$team - $teamName",
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.padding(all = 16.dp),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                overflow = TextOverflow.Ellipsis
-            )
+            // The photo shrinks on short screens so that the buttons always fit
+            Box(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .aspectRatio(1f)
+                    .align(Alignment.CenterHorizontally)
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Image(
+                    painter = rememberDrawablePainter(robotImage),
+                    contentDescription = "robot image",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            TeamIdentity(team.number, team.name)
         }
-        Text(text = "Can you locate this robot on the field?")
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            // Yes button
-            UserInputs.TextButtonInput(
-                onClick = dropUnlessResumed {
-                    scoutingViewModel.changeSelectedTeam(team)
-                    scoutingViewModel.changeCurrentPage(newCurrentPage = "Auto")
-                    navController.navigate(AppRoutes.MatchScouting.SCOUT_MATCH_FORM)
-                },
-                text = "Yes",
-                modifier = Modifier.padding(all = 25.dp),
-                containerColor = MaterialTheme.colorScheme.primary
-            )
+    }
+}
 
-            // No button
-            UserInputs.TextButtonInput(
-                onClick = { noShowPopup = true },
-                text = "No",
-                modifier = Modifier.padding(all = 25.dp),
+@Composable
+private fun LocateRobotCard(onYes: () -> Unit, onNo: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Can you locate this robot on the field?",
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onYes, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                    Text("Yes")
+                }
+                OutlinedButton(onClick = onNo, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                    Text("No")
+                }
+            }
         }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun NoShowDialog(onDismiss: () -> Unit, onAnswer: () -> Unit) {
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
+            Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Why did the robot not show up?", style = MaterialTheme.typography.headlineMedium)
+                // The buttons only fit next to each other on tablets :(
+                if (isCompactWidth()) {
+                    NoShowButtons(onAnswer, Modifier.fillMaxWidth())
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        NoShowButtons(onAnswer, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+// TODO: Save which reason was picked (this has been broken since day 1)
+@Composable
+private fun NoShowButtons(onAnswer: () -> Unit, modifier: Modifier) {
+    // Robot not part of this match
+    FilledTonalButton(
+        onClick = onAnswer,
+        modifier = modifier.heightIn(min = 52.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp)
+    ) {
+        Text("Team not in match")
+    }
+
+    // Robot no-showed
+    FilledTonalButton(
+        onClick = onAnswer,
+        modifier = modifier.heightIn(min = 52.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp)
+    ) {
+        Text("Robot no-show")
     }
 }

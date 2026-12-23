@@ -192,33 +192,6 @@ class ScoutingViewModel(
         _selectedTeam.value = newTeam
     }
 
-    val robotNumber: Int?
-        get() = deviceRobotAssignment?.takeLast(1)?.toIntOrNull()
-
-    suspend fun getCurrentTeam(): String {
-        val event = eventsRepository.getEventByName(settings.value?.currentEvent ?: "")
-        val jsonString = event.first()?.matchInfo
-        val matches = Json.decodeFromString<List<TBAMatch>>(jsonString ?: "")
-
-        val currentAlliance = this.alliance ?: return "Could not find team"
-        val currentRobotNumber = this.robotNumber ?: return "Could not find team"
-
-        for (match in matches) {
-            val isPlayoff = match.compLevel != "qm"
-
-            // check if the match is the one we're looking for: type AND number
-            if (isPlayoff == (settings.value?.playoffsActive ?: false) && match.matchNumber.toString() == matchNumber.value) {
-                if (currentAlliance == "Red") {
-                    return match.alliances.red.teamKeys[currentRobotNumber - 1].substring(3)
-                }
-                if (currentAlliance == "Blue") {
-                    return match.alliances.blue.teamKeys[currentRobotNumber - 1].substring(3)
-                }
-            }
-        }
-        return "ERROR: Could not find team"
-    }
-
     // Everything below is loaded ahead of time and kept up to date
     // The values are null until they have loaded.
     private val eventData: Flow<Event?> = settings.filterNotNull()
