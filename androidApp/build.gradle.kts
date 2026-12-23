@@ -29,7 +29,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
-        manifestPlaceholders["appLabel"] = "FRC Scout Maker"
+        manifestPlaceholders["appLabel"] = "Scout-a-lot"
     }
     buildFeatures {
         compose = true
@@ -51,7 +51,7 @@ android {
         getByName("debug") {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
-            manifestPlaceholders["appLabel"] = "FRC Scout Maker Dev"
+            manifestPlaceholders["appLabel"] = "Scout-a-lot Dev"
         }
         getByName("release") {
             isMinifyEnabled = false
@@ -83,5 +83,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation("com.google.accompanist:accompanist-drawablepainter:0.37.3")
     implementation(libs.androidx.foundation)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.view)
     debugImplementation(libs.compose.ui.tooling)
 }

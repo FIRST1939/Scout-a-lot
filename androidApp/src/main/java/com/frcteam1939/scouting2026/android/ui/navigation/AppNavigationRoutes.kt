@@ -1,24 +1,23 @@
 package com.frcteam1939.scouting2026.android.ui.navigation
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
 
 object AppRoutes {
     val titles = mapOf(
-        MatchScouting.SCOUT_MATCHES to "Scout Matches",
+        ScoutingTabs.TABS to "Scout Matches",
         MatchScouting.TEAM_CONFIRMATION to "Team Confirmation",
-        MatchScouting.SCOUT_AUTO to "Scout Auto",
-        MatchScouting.SCOUT_TELEOP to "Scout Teleop",
-        MatchScouting.SCOUT_ENDGAME to "Scout Endgame",
-        PitScouting.SCOUT_PITS to "Scout Pits",
+        MatchScouting.SCOUT_MATCH_FORM to "Scout Match Form",
         PitScouting.SCOUT_PITS_FORM to "Scout Pit Form",
         MatchReports.MATCH_REPORTS to "Match Reports",
         MatchReports.VIEW_MATCH_REPORT to "View Match Report",
@@ -33,23 +32,22 @@ object AppRoutes {
         EditForms.ASSIGN_FORMS to "Assign Forms to Events",
         Settings.SELECT to "Select",
         Settings.SAVED to "Saved",
-        Settings.SETTINGS to "Settings",
         Settings.EDIT_EVENTS to "Edit Events",
         Settings.ADD_EVENT to "Add Event",
         Settings.OPERATOR to "Operator",
     )
+    // Combined three pages into one
+    object ScoutingTabs {
+        const val GRAPH = "scouting_graph"
+        const val TABS = "scouting_tabs"
+    }
+
     object MatchScouting {
-        const val GRAPH = "match_scouting_graph"
-        const val SCOUT_MATCHES = "scout_matches"
         const val TEAM_CONFIRMATION = "team_confirmation"
-        const val SCOUT_AUTO = "scout_auto"
-        const val SCOUT_TELEOP = "scout_teleop"
-        const val SCOUT_ENDGAME = "scout_endgame"
+        const val SCOUT_MATCH_FORM = "scout_match_form"
     }
 
     object PitScouting {
-        const val GRAPH = "pit_scouting_graph"
-        const val SCOUT_PITS = "scout_pits"
         const val SCOUT_PITS_FORM = "scout_pits_form"
     }
 
@@ -80,8 +78,6 @@ object AppRoutes {
     }
 
     object Settings {
-        const val GRAPH = "settings_graph"
-        const val SETTINGS = "settings"
         const val EDIT_EVENTS = "edit_events"
         const val ADD_EVENT = "add_event"
         const val SELECT = "select"
@@ -93,16 +89,25 @@ object AppRoutes {
 
 // Properties specific to the Navigation Rail
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
-    object ScoutMatches : Screen(AppRoutes.MatchScouting.SCOUT_MATCHES, "Scout Matches", Icons.Default.Build)
-    object ScoutPits : Screen(AppRoutes.PitScouting.SCOUT_PITS, "Scout Pits", Icons.Default.Person)
+    object ScoutMatches : Screen(AppRoutes.ScoutingTabs.TABS, "Scout Matches", Icons.AutoMirrored.Outlined.Assignment)
     object MatchReports : Screen(AppRoutes.MatchReports.MATCH_REPORTS, "Match Reports", Icons.Default.Info)
     object TeamStats : Screen(AppRoutes.TeamStats.TEAM_STATS, "Team Stats", Icons.Default.List)
     object Sync : Screen(AppRoutes.SYNC, "Sync", Icons.Default.Refresh)
     object DataChecklist : Screen(AppRoutes.DATA_CHECKLIST, "Data Checklist", Icons.Default.Checklist)
     object EditForms : Screen(AppRoutes.EditForms.EDIT_FORMS, "Edit Forms", Icons.Default.Edit)
-    object Settings : Screen(AppRoutes.Settings.SETTINGS, "Settings", Icons.Default.Settings)
 }
 
-sealed class PackedScreen(val screens: List<Screen>) {
-    object ScoutAndSettings : PackedScreen(listOf(Screen.ScoutMatches,Screen.ScoutPits,Screen.Settings))
+enum class ScoutingPage(val label: String, val icon: ImageVector) {
+    MATCHES("Scout Matches", Icons.AutoMirrored.Outlined.Assignment),
+    PITS("Scout Pits", Icons.Outlined.PersonOutline),
+    SETTINGS("Settings", Icons.Default.Tune)
+}
+
+// Opens a page from the drawer
+fun NavController.navigateToTopLevel(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }

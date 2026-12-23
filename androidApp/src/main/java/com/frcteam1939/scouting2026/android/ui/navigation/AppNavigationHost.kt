@@ -10,10 +10,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -23,6 +26,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navigation
 import com.frcteam1939.scouting2026.android.ui.CupertinoTransitions
 import com.frcteam1939.scouting2026.android.ui.screens.AddEventScreen
@@ -33,15 +37,9 @@ import com.frcteam1939.scouting2026.android.ui.screens.EditFormsScreen
 import com.frcteam1939.scouting2026.android.ui.screens.EditMatchFormsScreen
 import com.frcteam1939.scouting2026.android.ui.screens.EditPitFormsScreen
 import com.frcteam1939.scouting2026.android.ui.screens.MatchReportsScreen
-import com.frcteam1939.scouting2026.android.ui.screens.MatchScoutingScaffold
+import com.frcteam1939.scouting2026.android.ui.screens.MatchScoutingScreen
 import com.frcteam1939.scouting2026.android.ui.screens.OperatorScreen
-import com.frcteam1939.scouting2026.android.ui.screens.ScoutAutoScreen
-import com.frcteam1939.scouting2026.android.ui.screens.ScoutEndgameScreen
-import com.frcteam1939.scouting2026.android.ui.screens.ScoutMatchesScreen
 import com.frcteam1939.scouting2026.android.ui.screens.ScoutPitForm
-import com.frcteam1939.scouting2026.android.ui.screens.ScoutPitScreen
-import com.frcteam1939.scouting2026.android.ui.screens.ScoutTeleopScreen
-import com.frcteam1939.scouting2026.android.ui.screens.SettingsScreen
 import com.frcteam1939.scouting2026.android.feature.sync.ui.FileSyncScreen
 import com.frcteam1939.scouting2026.android.feature.sync.ui.SyncScreen
 import com.frcteam1939.scouting2026.android.ui.screens.TeamConfirmationScreen
@@ -57,13 +55,12 @@ import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
 import com.frcteam1939.scouting2026.feature.settings.SettingsViewModel
 import com.frcteam1939.scouting2026.getViewModelFactory
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 
 // Pages opened from the drawer or the bottom bar
 private val topLevelRoutes =
     setOf(
-        AppRoutes.MatchScouting.SCOUT_MATCHES,
-        AppRoutes.PitScouting.SCOUT_PITS,
-        AppRoutes.Settings.SETTINGS,
+        AppRoutes.ScoutingTabs.TABS,
         AppRoutes.MatchReports.MATCH_REPORTS,
         AppRoutes.TeamStats.TEAM_STATS,
         AppRoutes.SYNC,
@@ -87,10 +84,27 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.topLevelPopExit():
     if (targetState.destination.route in topLevelRoutes) fadeOut(tween(TOP_LEVEL_FADE_MILLIS))
     else CupertinoTransitions.popExitTransition
 
+// Other top-level pages always lead back to Scout Matches
+@Composable
+private fun ResetTabEffect(navController: NavController, selectedTab: MutableIntState) {
+    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+    LaunchedEffect(currentRoute) {
+        if (currentRoute in topLevelRoutes && currentRoute != AppRoutes.ScoutingTabs.TABS) {
+            // The tabs are still visible while they fade out
+            delay(TOP_LEVEL_FADE_MILLIS.toLong())
+            selectedTab.intValue = 0
+        }
+    }
+}
+
 @Composable
 fun AppNavigationHost(
     navController: NavHostController, drawerState: DrawerState, scope: CoroutineScope
 ) {
+    // Not read here, because that would rebuild every page when the tab changes
+    val selectedTab = rememberSaveable { mutableIntStateOf(0) }
+    ResetTabEffect(navController, selectedTab)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -98,87 +112,69 @@ fun AppNavigationHost(
     ) {
         NavHost(
             navController = navController,
-            startDestination = AppRoutes.MatchScouting.GRAPH,
+            startDestination = AppRoutes.ScoutingTabs.GRAPH,
             enterTransition = { CupertinoTransitions.enterTransition },
             exitTransition = { CupertinoTransitions.exitTransition },
             popEnterTransition = { CupertinoTransitions.popEnterTransition },
             popExitTransition = { CupertinoTransitions.popExitTransition },
         ) {
         navigation(
-            startDestination = AppRoutes.MatchScouting.SCOUT_MATCHES,
-            route = AppRoutes.MatchScouting.GRAPH
+            startDestination = AppRoutes.ScoutingTabs.TABS, route = AppRoutes.ScoutingTabs.GRAPH
         ) {
             composable(
-                route = AppRoutes.MatchScouting.SCOUT_MATCHES,
+                route = AppRoutes.ScoutingTabs.TABS,
                 enterTransition = { topLevelEnter() },
                 exitTransition = { topLevelExit() },
                 popEnterTransition = { topLevelEnter() },
                 popExitTransition = { topLevelPopExit() },
             ) { backStackEntry ->
-                val scoutingViewModel = getScoutingViewModel(
-                    backStackEntry, navController, AppRoutes.MatchScouting.GRAPH
+                ScoutingTabs(
+                    navController = navController,
+                    drawerState = drawerState,
+                    scope = scope,
+                    selectedTab = selectedTab,
+                    scoutingViewModel = getScoutingViewModel(
+                        backStackEntry, navController, AppRoutes.ScoutingTabs.GRAPH
+                    ),
+                    settingsViewModel = getSettingsViewModel(
+                        backStackEntry, navController, AppRoutes.ScoutingTabs.GRAPH
+                    )
                 )
-                MainScreenScaffold(navController, drawerState, scope) {
-                    ScoutingScaffold(navController) {
-                        ScoutMatchesScreen(navController, scoutingViewModel)
-                    }
-                }
             }
             composable(AppRoutes.MatchScouting.TEAM_CONFIRMATION) { backStackEntry ->
                 val scoutingViewModel = getScoutingViewModel(
-                    backStackEntry, navController, AppRoutes.MatchScouting.GRAPH
+                    backStackEntry, navController, AppRoutes.ScoutingTabs.GRAPH
                 )
                 TeamConfirmationScreen(navController, scoutingViewModel)
             }
-            composable(AppRoutes.MatchScouting.SCOUT_AUTO) { backStackEntry ->
+            composable(AppRoutes.MatchScouting.SCOUT_MATCH_FORM) { backStackEntry ->
                 val scoutingViewModel = getScoutingViewModel(
-                    backStackEntry, navController, AppRoutes.MatchScouting.GRAPH
+                    backStackEntry, navController, AppRoutes.ScoutingTabs.GRAPH
                 )
-                MatchScoutingScaffold(navController, scoutingViewModel) { innerPadding ->
-                    ScoutAutoScreen(scoutingViewModel, Modifier.padding(innerPadding))
-                }
-            }
-            composable(AppRoutes.MatchScouting.SCOUT_TELEOP) { backStackEntry ->
-                val scoutingViewModel = getScoutingViewModel(
-                    backStackEntry, navController, AppRoutes.MatchScouting.GRAPH
-                )
-                MatchScoutingScaffold(navController, scoutingViewModel) { innerPadding ->
-                    ScoutTeleopScreen(scoutingViewModel, Modifier.padding(innerPadding))
-                }
-            }
-            composable(AppRoutes.MatchScouting.SCOUT_ENDGAME) { backStackEntry ->
-                val scoutingViewModel = getScoutingViewModel(
-                    backStackEntry, navController, AppRoutes.MatchScouting.GRAPH
-                )
-                MatchScoutingScaffold(navController, scoutingViewModel) { innerPadding ->
-                    ScoutEndgameScreen(navController, scoutingViewModel, Modifier.padding(innerPadding))
-                }
-            }
-        }
-
-        navigation(
-            startDestination = AppRoutes.PitScouting.SCOUT_PITS, route = AppRoutes.PitScouting.GRAPH
-        ) {
-            composable(
-                route = AppRoutes.PitScouting.SCOUT_PITS,
-                enterTransition = { topLevelEnter() },
-                exitTransition = { topLevelExit() },
-                popEnterTransition = { topLevelEnter() },
-                popExitTransition = { topLevelPopExit() },
-            ) { backStackEntry ->
-                val scoutingViewModel =
-                    getScoutingViewModel(backStackEntry, navController, AppRoutes.PitScouting.GRAPH)
-                MainScreenScaffold(navController, drawerState, scope) {
-                    ScoutingScaffold(navController) {
-                        ScoutPitScreen(scoutingViewModel, navController)
-                    }
-                }
+                MatchScoutingScreen(navController, scoutingViewModel)
             }
             composable(AppRoutes.PitScouting.SCOUT_PITS_FORM) { backStackEntry ->
                 val scoutingViewModel = getScoutingViewModel(
-                    backStackEntry, navController, AppRoutes.PitScouting.GRAPH
+                    backStackEntry, navController, AppRoutes.ScoutingTabs.GRAPH
                 )
                 ScoutPitForm(scoutingViewModel, navController)
+            }
+            composable(AppRoutes.Settings.EDIT_EVENTS) { backStackEntry ->
+                val settingsViewModel = getSettingsViewModel(backStackEntry, navController, AppRoutes.ScoutingTabs.GRAPH)
+                SubScreenScaffold(navController) {
+                    EditEventsScreen(navController, settingsViewModel)
+                }
+            }
+            composable(AppRoutes.Settings.ADD_EVENT) { backStackEntry ->
+                val settingsViewModel = getSettingsViewModel(backStackEntry, navController, AppRoutes.ScoutingTabs.GRAPH)
+                SubScreenScaffold(navController) {
+                    AddEventScreen(navController, settingsViewModel)
+                }
+            }
+            composable(AppRoutes.Settings.OPERATOR) {
+                SubScreenScaffold(navController) {
+                    OperatorScreen(navController)
+                }
             }
         }
         navigation(
@@ -295,45 +291,9 @@ fun AppNavigationHost(
                 }
             }
         }
-        navigation(
-            startDestination = AppRoutes.Settings.SETTINGS, route = AppRoutes.Settings.GRAPH
-        ) {
-            composable(
-                route = AppRoutes.Settings.SETTINGS,
-                enterTransition = { topLevelEnter() },
-                exitTransition = { topLevelExit() },
-                popEnterTransition = { topLevelEnter() },
-                popExitTransition = { topLevelPopExit() },
-            ) { backStackEntry ->
-                val settingsViewModel = getSettingsViewModel(backStackEntry, navController, AppRoutes.Settings.GRAPH)
-                MainScreenScaffold(navController, drawerState, scope) {
-                    ScoutingScaffold(navController) {
-                        SettingsScreen(navController, settingsViewModel)
-                    }
-                }
-            }
-            composable(AppRoutes.Settings.EDIT_EVENTS) { backStackEntry ->
-                val settingsViewModel = getSettingsViewModel(backStackEntry, navController, AppRoutes.Settings.GRAPH)
-                SubScreenScaffold(navController) {
-                    EditEventsScreen(navController, settingsViewModel)
-                }
-
-            }
-            composable(AppRoutes.Settings.ADD_EVENT) { backStackEntry ->
-                val settingsViewModel = getSettingsViewModel(backStackEntry, navController, AppRoutes.Settings.GRAPH)
-                SubScreenScaffold(navController) {
-                    AddEventScreen(navController, settingsViewModel)
-                }
-            }
-            composable(AppRoutes.Settings.OPERATOR) {
-                SubScreenScaffold(navController) {
-                    OperatorScreen(navController)
-                }
-            }
-            }
-        }
         }
     }
+}
 
 @Composable
 fun getScoutingViewModel(

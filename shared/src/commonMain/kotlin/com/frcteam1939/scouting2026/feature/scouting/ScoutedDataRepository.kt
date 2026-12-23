@@ -14,6 +14,10 @@ class ScoutedDataRepository(private val db: AppDatabase, private val application
         return dao.getPitDataNullable(team, formName, eventName)
     }
 
+    fun getAllPitData(formName: String, eventName: String): Flow<List<ScoutedData>> {
+        return dao.getAllPitData(formName, eventName)
+    }
+
     fun insertPitData(scoutedData: ScoutedData, eventName: String) {
         applicationScope.launch {
             if (dao.getPitDataNullable(scoutedData.team, "OKC Pit Form 2026", eventName).first()?.scoutedData != null) {
@@ -26,6 +30,10 @@ class ScoutedDataRepository(private val db: AppDatabase, private val application
 
     fun getMatchData(formName: String, eventName: String): Flow<List<ScoutedData>> {
         return dao.getMatchData(formName, eventName)
+    }
+
+    fun getScoutedMatchNumbers(formName: String, eventName: String): Flow<List<String>> {
+        return dao.getScoutedMatchNumbers(formName, eventName)
     }
 
     fun getMatchByTeamAndNumber(team: String, matchNumber: Int, formName: String, eventName: String): Flow<ScoutedData?> {

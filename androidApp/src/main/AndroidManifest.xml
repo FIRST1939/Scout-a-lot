@@ -21,8 +21,12 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
 
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <application
         android:allowBackup="false"
+        android:label="${appLabel}"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:icon="@mipmap/ic_launcher"
@@ -30,7 +34,6 @@
 
         <activity
             android:name=".MainActivity"
-            android:label="${appLabel}"
             android:screenOrientation="sensorPortrait"
             android:exported="true">
             <intent-filter>

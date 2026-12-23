@@ -1,46 +1,49 @@
 package com.frcteam1939.scouting2026.android.ui.templates
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.frcteam1939.scouting2026.android.R
 import com.frcteam1939.scouting2026.android.ui.UserInputs
+import com.frcteam1939.scouting2026.android.ui.isCompactWidth
+import com.frcteam1939.scouting2026.feature.forms.model.ButtonBar
 import com.frcteam1939.scouting2026.feature.forms.model.Checkbox
 import com.frcteam1939.scouting2026.feature.forms.model.Counter
 import com.frcteam1939.scouting2026.feature.forms.model.Dropdown
 import com.frcteam1939.scouting2026.feature.forms.model.RadioButton
 import com.frcteam1939.scouting2026.feature.forms.model.RebuiltHubScoring
+import com.frcteam1939.scouting2026.feature.forms.model.RebuiltStartingPosition
+import com.frcteam1939.scouting2026.feature.forms.model.RobotPhoto
 import com.frcteam1939.scouting2026.feature.forms.model.Switch
 import com.frcteam1939.scouting2026.feature.forms.model.Textbox
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
-import com.frcteam1939.scouting2026.android.R
-import com.frcteam1939.scouting2026.feature.forms.model.ButtonBar
-import com.frcteam1939.scouting2026.feature.forms.model.RebuiltStartingPosition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun TextboxFieldTemplate(scoutingViewModel: ScoutingViewModel, fieldContent: Textbox) {
@@ -269,6 +272,8 @@ fun parseRebuiltHubData(input: String): List<List<List<Int?>>> {
     }
 }
 
+// The logic here is genuinely terrible and should be refactored (eventually)
+// Requires changing how we handle RebuiltHubScoring field content :)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RebuiltHubScoringFieldTemplate(
@@ -360,122 +365,74 @@ fun RebuiltHubScoringFieldTemplate(
         period = newPeriod
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(all = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row {
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (!auto) {
-                    Text(text = "Period", style = MaterialTheme.typography.bodyLarge)
-                    UserInputs.CounterInput(
-                        value = period,
-                        minVal = 1,
-                        maxVal = 6,
-                        onValueChange = { changePeriod(it) }
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = "Cycle", style = MaterialTheme.typography.bodyLarge)
-                UserInputs.CounterInput(
-                    value = cycle,
-                    minVal = 1,
-                    onValueChange = { changeCycle(it) }
+    // Each part has its own label already
+    UserInputs.InputCard(label = "") {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!auto) {
+                HubCounter(
+                    label = "Period",
+                    value = period,
+                    maxVal = 6,
+                    onValueChange = { changePeriod(it) },
+                    modifier = Modifier.weight(1f)
                 )
             }
-        }
-        Divider()
-        Text(text = "Accuracy", style = MaterialTheme.typography.bodyLarge)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val iconResources = listOf(
-                R.drawable.accuracy_low_light to "Low Accuracy",
-                R.drawable.accuracy_med_light to "Medium Accuracy",
-                R.drawable.accuracy_high_light to "High Accuracy",
-                R.drawable.accuracy_vehigh_light to "Very High Accuracy"
+            HubCounter(
+                label = "Cycle",
+                value = cycle,
+                onValueChange = { changeCycle(it) },
+                modifier = Modifier.weight(1f)
             )
-
-            iconResources.forEachIndexed { index, (drawableId, contentDesc) ->
-                Icon(
-                    painter = painterResource(id = drawableId),
-                    contentDescription = contentDesc,
-                    modifier = Modifier
-                        .size(80.dp)
-                        .padding(horizontal = 4.dp)
-                )
-
-                if (index < iconResources.size - 1) {
-                    Divider(
-                        modifier = Modifier
-                            .height(72.dp)
-                            .width(1.dp)
-                    )
-                }
-            }
         }
-        UserInputs.SingleSelectButtonBarInput(
-            label = "",
+        HubLabel("Accuracy")
+        UserInputs.SelectButtons(
             options = accuracyOptions,
             selectedOption = accuracy,
             onOptionSelected = {
                 accuracy = if (accuracy == it) null else it
                 saveCycleData()
-            }
-        )
-        Divider()
-        Text(text = "Speed", style = MaterialTheme.typography.bodyLarge)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val iconResources = listOf(
-                R.drawable.speed_slow_light to "Slow Speed",
-                R.drawable.speed_med_light to "Medium Speed",
-                R.drawable.speed_fast_light to "Fast Speed",
-                R.drawable.speed_vefast_light to "Very Fast Speed"
+            },
+            icons = listOf(
+                R.drawable.accuracy_low_light,
+                R.drawable.accuracy_med_light,
+                R.drawable.accuracy_high_light,
+                R.drawable.accuracy_vehigh_light
             )
-
-            iconResources.forEachIndexed { index, (drawableId, contentDesc) ->
-                Icon(
-                    painter = painterResource(id = drawableId),
-                    contentDescription = contentDesc,
-                    modifier = Modifier
-                        .size(80.dp)
-                        .padding(horizontal = 4.dp)
-                )
-
-                if (index < iconResources.size - 1) {
-                    Divider(
-                        modifier = Modifier
-                            .height(72.dp)
-                            .width(1.dp)
-                    )
-                }
-            }
-        }
-        UserInputs.SingleSelectButtonBarInput(
-            label = "",
+        )
+        HubLabel("Speed")
+        UserInputs.SelectButtons(
             options = speedOptions,
             selectedOption = speed,
             onOptionSelected = {
                 speed = if (speed == it) null else it
                 saveCycleData()
-            }
+            },
+            icons = listOf(
+                R.drawable.speed_slow_light,
+                R.drawable.speed_med_light,
+                R.drawable.speed_fast_light,
+                R.drawable.speed_vefast_light
+            )
         )
+    }
+}
+
+@Composable
+private fun HubLabel(text: String) {
+    Text(text = text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun HubCounter(
+    label: String,
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    maxVal: Int = Int.MAX_VALUE
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HubLabel(label)
+        UserInputs.CounterInput(value = value, minVal = 1, maxVal = maxVal, onValueChange = onValueChange)
     }
 }
 
@@ -492,40 +449,72 @@ fun RebuiltStartingPositionTemplate(
     val selectedPosition = scoutingViewModel.getFieldJson().collectAsState().value[fieldContent.id].fieldContent
         .ifBlank { startingPositions[0] }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(all = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(fieldContent.label, style = MaterialTheme.typography.headlineSmall)
+    // Image defaults to blue
+    var imageResource = R.drawable.blue_starting_zones to "Blue Alliance Starting Positions"
+    if (scoutingViewModel.alliance == "Red") {
+        imageResource = R.drawable.red_starting_zones to "Red Alliance Starting Positions"
+    }
+
+    UserInputs.InputCard(fieldContent.label) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Image defaults to blue
-            var imageResource = R.drawable.blue_starting_zones to "Blue Alliance Starting Positions"
-            if (scoutingViewModel.alliance == "Red") {
-                imageResource = R.drawable.red_starting_zones to "Red Alliance Starting Positions"
-            }
-
             Image(
                 painter = painterResource(id = imageResource.first),
                 contentDescription = imageResource.second,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(horizontal = 8.dp)
             )
             UserInputs.RadioButtonInput(
                 radioOptions = startingPositions,
                 selectedOption = selectedPosition,
                 onOptionSelected = { scoutingViewModel.saveFieldValue(fieldContent.id, it) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(if (isCompactWidth()) 1.4f else 1f)
             )
         }
     }
+}
+
+// Photos are files, so unlike the other fields they aren't kept in the form's JSON
+@Composable
+fun RobotPhotoFieldTemplate(
+    scoutingViewModel: ScoutingViewModel,
+    fieldContent: RobotPhoto,
+    onTakePhoto: () -> Unit
+) {
+    val photoPaths by scoutingViewModel.robotPhotos.collectAsState()
+    var photos by remember { mutableStateOf<List<Pair<String, ImageBitmap>>>(emptyList()) }
+    var shownPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(photoPaths) {
+        // A photo that was just taken is shown first
+        if (photos.isNotEmpty()) {
+            (photoPaths - photos.map { it.first }.toSet()).lastOrNull()?.let { shownPhoto = it }
+        }
+        photos = withContext(Dispatchers.IO) {
+            photoPaths.mapNotNull { path ->
+                BitmapFactory.decodeFile(path)?.let { path to it.asImageBitmap() }
+            }
+        }
+    }
+
+    UserInputs.PhotoInput(
+        photos = photos.map { it.second },
+        shownIndex = photos.indexOfFirst { it.first == shownPhoto }.coerceAtLeast(0),
+        onShowPhoto = { shownPhoto = photos[it].first },
+        onTakePhoto = onTakePhoto,
+        onRemovePhoto = { scoutingViewModel.removeRobotPhoto(photos[it].first) },
+        onMakePrimary = { scoutingViewModel.makeRobotPhotoPrimary(photos[it].first) },
+        label = fieldContent.label,
+        reminders = listOf(
+            "Ask the team before taking photos",
+            "Keep the team number visible",
+            "Take multiple angles if needed, then make the clearest one primary"
+        )
+    )
 }

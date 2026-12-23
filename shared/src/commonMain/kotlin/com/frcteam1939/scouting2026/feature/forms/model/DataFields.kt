@@ -113,3 +113,13 @@ data class RebuiltStartingPosition(
     override val required: Boolean = false,
     override val leadsTo: List<String> = emptyList(),
 ) : FormField()
+
+@Serializable
+@SerialName("RobotPhoto")
+data class RobotPhoto(
+    override val id: Int,
+    override val type: String = "RobotPhoto",
+    override val label: String = "Robot Photo",
+    override val required: Boolean = false,
+    override val leadsTo: List<String> = emptyList(),
+) : FormField()
