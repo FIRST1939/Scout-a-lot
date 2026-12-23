@@ -2,8 +2,10 @@ package com.frcteam1939.scouting2026.feature.scouting
 
 // android ViewModel import can be replaced with a general ViewModel class later, im too lazy
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 
 import com.frcteam1939.scouting2026.feature.settings.model.AppSettings
+import com.frcteam1939.scouting2026.core.database.entity.Event
 import com.frcteam1939.scouting2026.core.database.entity.ScoutedData
 import com.frcteam1939.scouting2026.core.storage.clearPendingRobotPhotos
 import com.frcteam1939.scouting2026.core.storage.getRobotPhotos
@@ -11,13 +13,25 @@ import com.frcteam1939.scouting2026.core.storage.saveRobotPhotos
 import com.frcteam1939.scouting2026.feature.events.EventsRepository
 import com.frcteam1939.scouting2026.feature.scouting.ScoutedDataRepository
 import com.frcteam1939.scouting2026.feature.settings.SettingsRepository
-import com.frcteam1939.scouting2026.showAlert
 import com.frcteam1939.scouting2026.core.network.dto.TBAMatch
-import com.frcteam1939.scouting2026.feature.scouting.assignPitTeams
+import com.frcteam1939.scouting2026.showAlert
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -29,6 +43,7 @@ data class Field(
     val fieldContent: String
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ScoutingViewModel(
     private val settingsRepository: SettingsRepository,
     private val eventsRepository: EventsRepository,
@@ -166,8 +181,6 @@ class ScoutingViewModel(
         get() = settings.value?.deviceRobotAssignment
     val alliance: String?
         get() = deviceRobotAssignment?.dropLast(2)
-    val robotNumber: Int?
-        get() = deviceRobotAssignment?.takeLast(1)?.toIntOrNull()
     private val _matchNumber = MutableStateFlow("")
     val matchNumber: StateFlow<String> = _matchNumber.asStateFlow()
     fun changeMatchNumber(newMatchNumber: String) {
@@ -179,6 +192,9 @@ class ScoutingViewModel(
     fun changeSelectedTeam(newTeam: String) {
         _selectedTeam.value = newTeam
     }
+
+    val robotNumber: Int?
+        get() = deviceRobotAssignment?.takeLast(1)?.toIntOrNull()
 
     suspend fun getPitTeamList(): List<String> {
         val deviceName = settings.value?.deviceRobotAssignment
@@ -200,7 +216,6 @@ class ScoutingViewModel(
         }
     }
 
-    // returns "Not Started" for no data, "Incomplete" for incomplete data, "Complete" for complete data
     suspend fun getPitDataStatus(team: String): String {
         val rawPitData = scoutedDataRepository.getPitData(team, "OKC Pit Form 2026", currentEvent).first()?.scoutedData
             ?: return "Not Started"
@@ -238,7 +253,90 @@ class ScoutingViewModel(
         return "ERROR: Could not find team"
     }
 
+    // Everything below is loaded ahead of time and kept up to date
+    // The values are null until they have loaded.
+    private val eventData: Flow<Event?> = settings.filterNotNull()
+        .map { it.currentEvent }
+        .distinctUntilChanged()
+        .flatMapLatest { eventsRepository.getEventByName(it) }
+        .distinctUntilChanged()
+        .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
+    // Blank if the event has no match form
+    val matchForm: StateFlow<String?> = eventData
+        .map { it?.matchForm ?: "" }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val eventMatches: Flow<Pair<Event?, List<TBAMatch>>> = eventData
+        .map { event -> event to parseMatches(event) }
+        .flowOn(Dispatchers.Default)
+        .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
+    // The team this device scouts in the entered match
+    val matchTeam: StateFlow<MatchTeam?> = combine(
+        eventMatches,
+        settings.filterNotNull(),
+        matchNumber
+    ) { (event, matches), settings, matchNumber ->
+        findAssignedTeam(
+            matches, matchNumber.toIntOrNull(), settings.playoffsActive, settings.deviceRobotAssignment
+        )?.let { MatchTeam(it, event.teamName(it)) }
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // Null during playoffs, because playoff matches don't have unique numbers
+    val matchProgress: StateFlow<MatchProgress?> = eventMatches
+        .flatMapLatest { (event, matches) ->
+            if (event == null) return@flatMapLatest flowOf(null)
+            combine(
+                settings.filterNotNull(),
+                scoutedDataRepository.getScoutedMatchNumbers("OKC Match Form 2026", event.customEventName)
+            ) { settings, scoutedNumbers ->
+                if (settings.playoffsActive) null
+                else getQualsProgress(
+                    matches, scoutedNumbers.mapNotNull { it.toIntOrNull() }.toSet(), settings.deviceRobotAssignment
+                )
+            }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val pitTeams: StateFlow<List<PitTeam>?> = eventData
+        .flatMapLatest { event ->
+            if (event == null) return@flatMapLatest flowOf(emptyList())
+            combine(
+                settings.filterNotNull().map { it.deviceRobotAssignment }.distinctUntilChanged(),
+                scoutedDataRepository.getAllPitData("OKC Pit Form 2026", event.customEventName)
+            ) { assignment, pitData ->
+                assignPitTeams(event.eventTeamList, assignment).map { team ->
+                    val savedData = pitData.firstOrNull { it.team == team }?.scoutedData
+                    val status = if (savedData == null) PitDataStatus.NOT_STARTED else getPitDataStatus(
+                        pitData = Json.decodeFromString(savedData),
+                        hasPhotos = getRobotPhotos(event.customEventName, team).isNotEmpty()
+                    )
+                    PitTeam(team, event.teamName(team), status)
+                }
+            }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun parseMatches(event: Event?): List<TBAMatch> {
+        if (event == null || event.matchInfo.isBlank()) return emptyList()
+        return try {
+            Json.decodeFromString(event.matchInfo)
+        } catch (e: IllegalArgumentException) {
+            emptyList()
+        }
+    }
+
+    private fun Event?.teamName(team: String): String =
+        this?.eventTeamNameList?.getOrNull(eventTeamList.indexOf(team)) ?: ""
+
     fun savePitData(team: String) {
+        // Photos go first because the team's status is updated as soon as the data is saved
+        saveRobotPhotos(currentEvent, team, robotPhotos.value)
         scoutedDataRepository.insertPitData(
             ScoutedData(
                 id = 0,
@@ -251,7 +349,6 @@ class ScoutingViewModel(
             ),
             eventName = currentEvent
         )
-        saveRobotPhotos(currentEvent, team, robotPhotos.value)
     }
 
     suspend fun loadPreviousPitData() {
