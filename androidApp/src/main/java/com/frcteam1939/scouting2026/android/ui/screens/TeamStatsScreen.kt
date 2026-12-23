@@ -1,9 +1,11 @@
 package com.frcteam1939.scouting2026.android.ui.screens
 
+import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +29,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -40,7 +44,9 @@ import com.frcteam1939.scouting2026.feature.events.getTeamNameByNumber
 import com.frcteam1939.scouting2026.feature.reports.DataViewModel
 import com.frcteam1939.scouting2026.feature.reports.RankingData
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun TeamStatsMainScreen(dataViewModel: DataViewModel, navController: NavController) {
@@ -162,8 +168,10 @@ fun TeamStatsMainScreen(dataViewModel: DataViewModel, navController: NavControll
 fun ViewTeamStatsScreen(dataViewModel: DataViewModel, navController: NavController) {
     val team = dataViewModel.currentTeam.collectAsState().value
     var teamName by remember { mutableStateOf("Loading team name...") }
+    var teamImage by remember { mutableStateOf<Drawable?>(null) }
 
     LaunchedEffect(team) {
+        teamImage = withContext(Dispatchers.IO) { getTeamImage(team, dataViewModel.currentEvent) }
         teamName = getTeamNameByNumber(team)
     }
 
@@ -235,9 +243,10 @@ fun ViewTeamStatsScreen(dataViewModel: DataViewModel, navController: NavControll
             modifier = Modifier.fillMaxWidth()
         ) {
             Image(
-                painter = rememberDrawablePainter(getTeamImage(dataViewModel.currentTeam.collectAsState().value)),
+                painter = rememberDrawablePainter(teamImage),
                 contentDescription = "robot image",
-                modifier = Modifier.weight(1f)
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.weight(1f).aspectRatio(1f).clip(MaterialTheme.shapes.large)
             )
             Column(
                 modifier = Modifier.padding(all = 16.dp).weight(1f),

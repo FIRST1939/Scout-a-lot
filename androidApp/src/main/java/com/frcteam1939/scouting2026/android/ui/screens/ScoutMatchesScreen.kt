@@ -1,5 +1,6 @@
 package com.frcteam1939.scouting2026.android.ui.screens
 
+import android.graphics.drawable.Drawable
 import android.widget.Toast
 import android.widget.Toast.makeText
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -16,6 +17,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -35,10 +37,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -47,14 +51,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import com.frcteam1939.scouting2026.android.R
-import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.ui.UserInputs
+import com.frcteam1939.scouting2026.android.ui.navigation.AppRoutes
 import com.frcteam1939.scouting2026.android.utils.getTeamAvatar
 import com.frcteam1939.scouting2026.android.utils.getTeamImage
 import com.frcteam1939.scouting2026.feature.events.getTeamNameByNumber
 import com.frcteam1939.scouting2026.feature.scouting.ScoutingViewModel
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import kotlin.text.ifEmpty
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 // This is the first scouting screen
@@ -190,9 +196,12 @@ fun TeamConfirmationScreen(navController: NavController, scoutingViewModel: Scou
     var team by remember { mutableStateOf("") }
     var teamName by remember { mutableStateOf("") }
 
+    var teamImage by remember { mutableStateOf<Drawable?>(null) }
+
     LaunchedEffect(matchNumber) {
         team = scoutingViewModel.getCurrentTeam()
         teamName = getTeamNameByNumber(team)
+        teamImage = withContext(Dispatchers.IO) { getTeamImage(team, scoutingViewModel.currentEvent) }
     }
 
     var noShowPopup by remember { mutableStateOf(false) }
@@ -242,9 +251,14 @@ fun TeamConfirmationScreen(navController: NavController, scoutingViewModel: Scou
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
-            painter = rememberDrawablePainter(getTeamImage(team)),
+            painter = rememberDrawablePainter(teamImage),
             contentDescription = "robot image",
-            modifier = Modifier.padding(start = 50.dp, end = 50.dp, bottom = 25.dp, top = 50.dp)
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .padding(start = 50.dp, end = 50.dp, bottom = 25.dp, top = 50.dp)
+                .weight(1f, fill = false)
+                .aspectRatio(1f)
+                .clip(MaterialTheme.shapes.large)
         )
         Row(
             verticalAlignment = Alignment.CenterVertically

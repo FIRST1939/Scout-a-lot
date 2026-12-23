@@ -8,6 +8,7 @@ import android.media.ExifInterface
 import androidx.core.content.ContextCompat
 import com.frcteam1939.scouting2026.android.R
 import com.frcteam1939.scouting2026.applicationContext
+import com.frcteam1939.scouting2026.core.storage.getRobotPhotos
 import com.frcteam1939.scouting2026.core.storage.pendingRobotPhotoDir
 import java.io.File
 import java.io.IOException
@@ -15,7 +16,11 @@ import java.io.IOException
 private const val ROBOT_PHOTO_SIZE = 1080
 private const val ROBOT_PHOTO_QUALITY = 85
 
-fun getTeamImage(team: String): Drawable? {
+// Uses the primary photo taken at this event, then falls back to the photos built into the app
+fun getTeamImage(team: String, eventName: String): Drawable? {
+    val robotPhoto = getRobotPhotos(eventName, team).firstOrNull()
+    if (robotPhoto != null) return Drawable.createFromPath(robotPhoto)
+
     val imageName = "frc${team}robot.jpg"
     return try {
         val inputStream = applicationContext.assets.open(imageName)
