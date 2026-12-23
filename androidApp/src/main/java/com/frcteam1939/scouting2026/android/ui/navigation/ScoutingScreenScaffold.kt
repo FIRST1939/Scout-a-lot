@@ -87,7 +87,7 @@ fun ScoutingTabs(
                 Box(Modifier.fillMaxSize()) {
                     ScoutingTabPage(ScoutingPage.MATCHES, selectedTab) {
                         LargeTitlePage("Scout-a-lot", scoutingViewModel, openDrawer, scrollable = false) {
-                            ScoutMatchesScreen(navController, scoutingViewModel)
+                            ScoutMatchesScreen(navController, scoutingViewModel, onOpenSettings = openSettings)
                         }
                     }
                     ScoutingTabPage(ScoutingPage.PITS, selectedTab) {

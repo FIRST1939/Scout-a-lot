@@ -195,15 +195,6 @@ class ScoutingViewModel(
     val robotNumber: Int?
         get() = deviceRobotAssignment?.takeLast(1)?.toIntOrNull()
 
-    suspend fun getCurrentForm(currentEvent: String, formType: String): String {
-        val event = eventsRepository.getEventByName(currentEvent).first() ?: return "None Selected"
-        return when (formType) {
-            "pit" -> event.pitForm
-            "match" -> event.matchForm
-            else -> "ERROR: Invalid form type"
-        }
-    }
-
     suspend fun getCurrentTeam(): String {
         val event = eventsRepository.getEventByName(settings.value?.currentEvent ?: "")
         val jsonString = event.first()?.matchInfo
