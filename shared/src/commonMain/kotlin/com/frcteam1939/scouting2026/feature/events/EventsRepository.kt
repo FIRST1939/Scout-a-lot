@@ -2,6 +2,7 @@ package com.frcteam1939.scouting2026.feature.events
 
 import com.frcteam1939.scouting2026.core.database.AppDatabase
 import com.frcteam1939.scouting2026.core.database.entity.Event
+import com.frcteam1939.scouting2026.core.storage.deleteEventRobotPhotos
 import com.frcteam1939.scouting2026.showAlert
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,7 @@ class EventsRepository(private val db: AppDatabase, private val applicationScope
     fun deleteEvent(eventName: String) {
         applicationScope.launch {
             dao.deleteEvent(eventName)
+            deleteEventRobotPhotos(eventName)
         }
     }
 

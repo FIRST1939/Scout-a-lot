@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 
 import com.frcteam1939.scouting2026.feature.settings.model.AppSettings
 import com.frcteam1939.scouting2026.core.database.entity.ScoutedData
+import com.frcteam1939.scouting2026.core.storage.clearPendingRobotPhotos
+import com.frcteam1939.scouting2026.core.storage.getRobotPhotos
+import com.frcteam1939.scouting2026.core.storage.saveRobotPhotos
 import com.frcteam1939.scouting2026.feature.events.EventsRepository
 import com.frcteam1939.scouting2026.feature.scouting.ScoutedDataRepository
 import com.frcteam1939.scouting2026.feature.settings.SettingsRepository
@@ -101,6 +104,26 @@ class ScoutingViewModel(
     val pitJson: StateFlow<List<Field>> = _pitJson.asStateFlow()
     fun changePitJson(newPitJson: List<Field>) {
         _pitJson.value = newPitJson
+    }
+
+    // File paths for robot photos
+    private val _robotPhotos = MutableStateFlow<List<String>>(emptyList())
+    val robotPhotos: StateFlow<List<String>> = _robotPhotos.asStateFlow()
+    fun addRobotPhoto(photo: String) {
+        _robotPhotos.value += photo
+    }
+    fun makeRobotPhotoPrimary(photo: String) {
+        _robotPhotos.value = listOf(photo) + (_robotPhotos.value - photo)
+    }
+
+    // The file itself is only deleted on submit, so that canceling the form keeps it
+    fun removeRobotPhoto(photo: String) {
+        _robotPhotos.value -= photo
+    }
+
+    fun loadRobotPhotos() {
+        clearPendingRobotPhotos()
+        _robotPhotos.value = getRobotPhotos(currentEvent, selectedTeam.value)
     }
 
     fun resetFormJsons() {
@@ -228,6 +251,7 @@ class ScoutingViewModel(
             ),
             eventName = currentEvent
         )
+        saveRobotPhotos(currentEvent, team, robotPhotos.value)
     }
 
     suspend fun loadPreviousPitData() {
@@ -239,7 +263,8 @@ class ScoutingViewModel(
 
     suspend fun hasUnsavedPitData(): Boolean {
         val savedData = scoutedDataRepository.getPitData(selectedTeam.value, "OKC Pit Form 2026", currentEvent).first()?.scoutedData
-        return pitJson.value != Json.decodeFromString<List<Field>>(savedData ?: DEFAULT_FORM_PIT_JSON)
+        return pitJson.value != Json.decodeFromString<List<Field>>(savedData ?: DEFAULT_FORM_PIT_JSON) ||
+            robotPhotos.value != getRobotPhotos(currentEvent, selectedTeam.value)
     }
 
     fun hasUnsavedMatchData(): Boolean {
