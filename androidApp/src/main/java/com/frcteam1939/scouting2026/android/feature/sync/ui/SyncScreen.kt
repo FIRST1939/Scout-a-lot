@@ -299,11 +299,9 @@ fun SyncScreen(
                                 "Please select a device to connect first",
                                 Toast.LENGTH_SHORT
                             ).show()
-                        }
-                        if (!isServerOn) {
+                        } else if (!isServerOn) {
                             Toast.makeText(context, "Turn on the server here before connecting", Toast.LENGTH_SHORT).show()
-                        }
-                        else {
+                        } else {
                             syncViewModel.connectToDevice(selectedPairedDevice)
                         }
                     },
